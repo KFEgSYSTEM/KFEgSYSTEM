@@ -1,0 +1,3658 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KINETIC FOOTSTEP ENERGY GENERATION SYSTEM</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js & OrbitControls (r128) with fallback loader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        if (typeof THREE === 'undefined') {
+            document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');
+        }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/controls/OrbitControls.js"></script>
+    <script>
+        if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'undefined') {
+            document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"><\/script>');
+        }
+    </script>
+    <!-- Google Fonts: Inter, Noto Sans Thai & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Thai"', 'Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            925: '#0b111e',
+                            950: '#070b14',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #070b14;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom range slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            border: 2px solid #0f172a;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #1e293b;
+            border-radius: 2px;
+        }
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.18);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+        .hud-glow-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .hud-glow-btn:active, .hud-glow-btn.pressed {
+            transform: translateY(2px) scale(0.98);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        :root {
+            color-scheme: dark;
+            --ui-cyan: #67e8f9;
+            --ui-blue: #38bdf8;
+            --ui-border: rgba(125, 211, 252, 0.2);
+            --ui-panel-top: rgba(18, 30, 50, 0.96);
+            --ui-panel-bottom: rgba(8, 14, 27, 0.97);
+        }
+
+        body {
+            background:
+                radial-gradient(ellipse at 12% -8%, rgba(14, 116, 144, 0.2), transparent 38rem),
+                radial-gradient(ellipse at 92% 18%, rgba(30, 64, 175, 0.16), transparent 34rem),
+                linear-gradient(145deg, #080d18 0%, #070b14 52%, #0a1020 100%);
+            background-attachment: fixed;
+        }
+
+        body > header {
+            background: linear-gradient(105deg, rgba(7, 13, 25, 0.97), rgba(10, 20, 36, 0.92));
+            border-color: rgba(125, 211, 252, 0.16);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 -1px rgba(125, 211, 252, 0.06);
+        }
+
+        .hud-panel {
+            position: relative;
+            isolation: isolate;
+            background: linear-gradient(145deg, var(--ui-panel-top), var(--ui-panel-bottom));
+            border-color: var(--ui-border);
+            box-shadow:
+                0 18px 44px rgba(0, 0, 0, 0.34),
+                inset 0 1px 0 rgba(226, 242, 255, 0.07),
+                inset 0 -1px 0 rgba(56, 189, 248, 0.04);
+            transition: border-color 220ms ease, box-shadow 220ms ease;
+        }
+
+        .hud-panel:hover {
+            border-color: rgba(103, 232, 249, 0.32);
+            box-shadow:
+                0 22px 50px rgba(0, 0, 0, 0.4),
+                0 0 24px rgba(14, 165, 233, 0.06),
+                inset 0 1px 0 rgba(226, 242, 255, 0.09);
+        }
+
+        .hud-panel > .border-b {
+            background: linear-gradient(100deg, rgba(21, 36, 59, 0.84), rgba(12, 21, 37, 0.76));
+        }
+
+        #mechCanvasWrapper {
+            height: clamp(380px, 38vw, 500px);
+            background:
+                radial-gradient(ellipse at 50% 70%, rgba(14, 116, 144, 0.13), transparent 58%),
+                linear-gradient(180deg, #0b1423 0%, #080d18 100%);
+        }
+
+        #circuitCanvasWrapper {
+            height: clamp(320px, 34vw, 430px);
+            background:
+                radial-gradient(ellipse at 50% 48%, rgba(30, 64, 175, 0.11), transparent 60%),
+                linear-gradient(180deg, #0b1423 0%, #080d18 100%);
+        }
+
+        button {
+            transition:
+                transform 160ms ease,
+                box-shadow 180ms ease,
+                border-color 180ms ease,
+                color 180ms ease,
+                background-color 180ms ease;
+        }
+
+        button:not(:disabled):hover {
+            transform: translateY(-1px);
+            box-shadow: 0 7px 18px rgba(0, 0, 0, 0.24);
+        }
+
+        button:not(:disabled):active {
+            transform: translateY(1px) scale(0.985);
+        }
+
+        button:focus-visible,
+        input:focus-visible {
+            outline: 2px solid var(--ui-cyan);
+            outline-offset: 3px;
+            box-shadow: 0 0 0 5px rgba(34, 211, 238, 0.16);
+        }
+
+        .cam-preset-btn:hover,
+        .diode-btn:hover,
+        .cap-btn:hover,
+        .bulb-shape-btn:hover,
+        .bulb-color-btn:hover {
+            border-color: rgba(103, 232, 249, 0.65);
+            color: #e0f2fe;
+        }
+
+        .diode-btn.active,
+        .bulb-shape-btn.active,
+        .bulb-color-btn.active {
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.12), inset 0 1px rgba(255, 255, 255, 0.08);
+        }
+
+        .cap-btn.active {
+            box-shadow: 0 0 18px rgba(52, 211, 153, 0.12), inset 0 1px rgba(255, 255, 255, 0.08);
+        }
+
+        input[type=range] {
+            height: 24px;
+            cursor: pointer;
+        }
+
+        input[type=range]::-moz-range-track {
+            height: 4px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #0e7490, #1e293b);
+        }
+
+        input[type=range]::-moz-range-thumb {
+            width: 13px;
+            height: 13px;
+            border: 2px solid #0b1423;
+            border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+        }
+
+        #valMotorV,
+        #valCapV,
+        #valCurrent,
+        #valEnergy {
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 18px currentColor;
+        }
+
+        @media (max-width: 640px) {
+            body > header > div {
+                padding-top: 0.75rem;
+                padding-bottom: 0.75rem;
+            }
+
+            body > header > div > div:nth-child(2) {
+                width: 100%;
+            }
+
+            body > header button {
+                flex: 1;
+                justify-content: center;
+                min-height: 42px;
+                padding-inline: 0.55rem;
+                font-size: 0.7rem;
+            }
+
+            #mechCanvasWrapper,
+            #circuitCanvasWrapper {
+                height: clamp(300px, 72vw, 380px);
+            }
+
+            .hud-panel {
+                border-radius: 1rem;
+            }
+
+            .cam-preset-btn {
+                padding: 0.32rem 0.45rem;
+                font-size: 0.62rem;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        body.screen-active {
+            overflow: hidden;
+        }
+
+        .site-screen[hidden] {
+            display: none !important;
+        }
+
+        .site-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 80;
+            overflow: auto;
+            color: #e2e8f0;
+            background:
+                radial-gradient(ellipse at 18% 18%, rgba(8, 145, 178, 0.18), transparent 34rem),
+                radial-gradient(ellipse at 82% 72%, rgba(37, 99, 235, 0.16), transparent 38rem),
+                linear-gradient(135deg, #050914 0%, #091426 52%, #070b16 100%);
+        }
+
+        .site-screen::before,
+        .site-screen::after {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            content: "";
+        }
+
+        .site-screen::before {
+            opacity: 0.16;
+            background-image:
+                linear-gradient(rgba(125, 211, 252, 0.12) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(125, 211, 252, 0.12) 1px, transparent 1px);
+            background-size: 56px 56px;
+            mask-image: linear-gradient(to bottom, black, transparent 88%);
+        }
+
+        .site-screen::after {
+            background: radial-gradient(ellipse at center, transparent 28%, rgba(1, 4, 12, 0.58) 100%);
+        }
+
+        .site-shell {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            width: min(100%, 1440px);
+            min-height: 100vh;
+            margin: 0 auto;
+            padding: 22px clamp(18px, 4vw, 58px) 36px;
+        }
+
+        .site-screen:not([hidden]) .site-shell {
+            animation: screen-enter 650ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+        }
+
+        .screen-nav,
+        .screen-brand,
+        .screen-nav-actions,
+        .screen-cta-row,
+        .screen-kicker,
+        .screen-meta {
+            display: flex;
+            align-items: center;
+        }
+
+        .screen-nav {
+            justify-content: space-between;
+            gap: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+        }
+
+        .screen-brand {
+            gap: 12px;
+            color: #f8fafc;
+            text-decoration: none;
+        }
+
+        .screen-brand-icon {
+            display: grid;
+            width: 42px;
+            height: 42px;
+            place-items: center;
+            border: 1px solid rgba(103, 232, 249, 0.36);
+            border-radius: 14px;
+            color: #cffafe;
+            background: linear-gradient(145deg, rgba(8, 145, 178, 0.3), rgba(30, 64, 175, 0.24));
+            box-shadow: 0 0 24px rgba(34, 211, 238, 0.14), inset 0 1px rgba(255, 255, 255, 0.12);
+        }
+
+        .screen-brand-title {
+            display: block;
+            font-size: clamp(0.58rem, 0.9vw, 0.78rem);
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            line-height: 1.35;
+        }
+
+        .screen-brand-subtitle {
+            display: block;
+            margin-top: 2px;
+            color: #94a3b8;
+            font: 600 0.62rem "JetBrains Mono", monospace;
+            letter-spacing: 0.12em;
+        }
+
+        .screen-nav-actions {
+            gap: 10px;
+        }
+
+        .screen-btn {
+            display: inline-flex;
+            min-height: 46px;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 0 18px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 14px;
+            color: #dbeafe;
+            background: rgba(15, 23, 42, 0.76);
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+        }
+
+        .screen-btn:hover {
+            border-color: rgba(103, 232, 249, 0.55);
+            background: rgba(14, 35, 57, 0.92);
+            box-shadow: 0 10px 24px rgba(2, 8, 23, 0.38), 0 0 18px rgba(34, 211, 238, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .screen-btn-primary {
+            border-color: rgba(103, 232, 249, 0.6);
+            color: #04111e;
+            background: linear-gradient(110deg, #67e8f9, #38bdf8 56%, #60a5fa);
+            box-shadow: 0 12px 30px rgba(14, 165, 233, 0.24), inset 0 1px rgba(255, 255, 255, 0.45);
+        }
+
+        .screen-btn-primary:hover {
+            color: #020617;
+            background: linear-gradient(110deg, #a5f3fc, #7dd3fc 56%, #93c5fd);
+            box-shadow: 0 16px 34px rgba(14, 165, 233, 0.34), inset 0 1px rgba(255, 255, 255, 0.6);
+        }
+
+        .welcome-layout {
+            display: grid;
+            flex: 1;
+            grid-template-columns: minmax(0, 1.08fr) minmax(330px, 0.92fr);
+            align-items: center;
+            gap: clamp(32px, 6vw, 88px);
+            padding: clamp(38px, 7vh, 78px) 0 36px;
+        }
+
+        .screen-kicker {
+            gap: 10px;
+            color: #67e8f9;
+            font: 700 0.68rem "JetBrains Mono", monospace;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        .welcome-brand-kicker {
+            display: block;
+            margin: 0;
+            color: #67e8f9;
+            font: 800 clamp(1.6rem, 3.2vw, 2.5rem) "Inter", "Noto Sans Thai", sans-serif;
+            letter-spacing: 0.015em;
+            line-height: 1.15;
+        }
+
+        .welcome-brand-kicker::before {
+            display: none;
+        }
+
+        .screen-kicker::before {
+            width: 26px;
+            height: 1px;
+            background: currentColor;
+            content: "";
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .welcome-title {
+            max-width: 760px;
+            margin: 18px 0 14px;
+            color: #f8fafc;
+            font-size: clamp(1rem, 1.85vw, 1.55rem);
+            font-weight: 800;
+            letter-spacing: -0.04em;
+            line-height: 1.25;
+        }
+
+        .welcome-title span {
+            display: block;
+            color: transparent;
+            background: linear-gradient(95deg, #67e8f9 4%, #38bdf8 46%, #a5b4fc 92%);
+            background-clip: text;
+            -webkit-background-clip: text;
+        }
+
+        .welcome-description {
+            max-width: 640px;
+            color: #a9b8cb;
+            font-size: clamp(0.95rem, 1.4vw, 1.12rem);
+            line-height: 1.9;
+        }
+
+        .screen-cta-row {
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 30px;
+        }
+
+        .screen-meta {
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 28px;
+        }
+
+        .screen-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 10px;
+            border: 1px solid rgba(125, 211, 252, 0.16);
+            border-radius: 999px;
+            color: #b6c8dc;
+            background: rgba(15, 23, 42, 0.55);
+            font: 600 0.62rem "JetBrains Mono", monospace;
+            letter-spacing: 0.04em;
+        }
+
+        .screen-chip i {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #34d399;
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.8);
+        }
+
+        .hero-visual {
+            position: relative;
+            display: grid;
+            min-height: 440px;
+            overflow: hidden;
+            place-items: center;
+            border: 1px solid rgba(125, 211, 252, 0.22);
+            border-radius: 32px;
+            background:
+                radial-gradient(circle at 50% 48%, rgba(14, 165, 233, 0.16), transparent 35%),
+                linear-gradient(145deg, rgba(15, 29, 49, 0.88), rgba(7, 13, 26, 0.92));
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4), inset 0 1px rgba(255, 255, 255, 0.08);
+        }
+
+        .hero-visual::before {
+            position: absolute;
+            inset: 0;
+            opacity: 0.22;
+            background-image:
+                linear-gradient(rgba(125, 211, 252, 0.13) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(125, 211, 252, 0.13) 1px, transparent 1px);
+            background-size: 38px 38px;
+            content: "";
+            mask-image: radial-gradient(ellipse at center, black 5%, transparent 76%);
+        }
+
+        .hero-orbit {
+            position: absolute;
+            width: min(72%, 330px);
+            aspect-ratio: 1;
+            border: 1px solid rgba(103, 232, 249, 0.45);
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(14, 165, 233, 0.09), inset 0 0 36px rgba(14, 165, 233, 0.06);
+            transform: rotateX(66deg) rotateZ(-24deg);
+            animation: orbit-drift 16s linear infinite;
+        }
+
+        .hero-orbit::before,
+        .hero-orbit::after {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border: 2px solid #cffafe;
+            border-radius: 50%;
+            background: #22d3ee;
+            box-shadow: 0 0 18px rgba(34, 211, 238, 0.95);
+            content: "";
+        }
+
+        .hero-orbit::before {
+            top: 16%;
+            left: 18%;
+        }
+
+        .hero-orbit::after {
+            right: 12%;
+            bottom: 20%;
+            width: 7px;
+            height: 7px;
+            background: #818cf8;
+            box-shadow: 0 0 18px rgba(129, 140, 248, 0.9);
+        }
+
+        .hero-orbit-inner {
+            width: min(54%, 244px);
+            border-color: rgba(129, 140, 248, 0.5);
+            transform: rotateX(66deg) rotateZ(44deg);
+            animation-direction: reverse;
+            animation-duration: 22s;
+        }
+
+        .hero-core {
+            position: relative;
+            z-index: 2;
+            display: grid;
+            width: 146px;
+            height: 166px;
+            place-items: center;
+            border: 1px solid rgba(165, 243, 252, 0.5);
+            border-radius: 32px;
+            color: #cffafe;
+            background: linear-gradient(150deg, rgba(8, 47, 73, 0.94), rgba(15, 23, 42, 0.94));
+            box-shadow: 0 0 48px rgba(34, 211, 238, 0.22), inset 0 1px rgba(255, 255, 255, 0.18);
+            transform: perspective(700px) rotateY(-12deg) rotateX(8deg);
+        }
+
+        .hero-core svg {
+            width: 68px;
+            height: 68px;
+            filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.55));
+        }
+
+        .hero-core-label {
+            margin-top: -22px;
+            color: #a5f3fc;
+            font: 700 0.58rem "JetBrains Mono", monospace;
+            letter-spacing: 0.16em;
+        }
+
+        .hero-readout {
+            position: absolute;
+            z-index: 3;
+            display: grid;
+            gap: 3px;
+            min-width: 130px;
+            padding: 10px 12px;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 13px;
+            background: rgba(5, 11, 22, 0.78);
+            box-shadow: 0 12px 26px rgba(0, 0, 0, 0.24);
+            backdrop-filter: blur(12px);
+        }
+
+        .hero-readout span {
+            color: #7f93ac;
+            font: 600 0.56rem "JetBrains Mono", monospace;
+            letter-spacing: 0.1em;
+        }
+
+        .hero-readout strong {
+            color: #dffafe;
+            font: 700 0.92rem "JetBrains Mono", monospace;
+        }
+
+        .hero-readout-left {
+            top: 19%;
+            left: 6%;
+        }
+
+        .hero-readout-right {
+            right: 5%;
+            bottom: 18%;
+        }
+
+        .hero-sweep {
+            position: absolute;
+            top: 50%;
+            left: -20%;
+            width: 140%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(103, 232, 249, 0.6), transparent);
+            box-shadow: 0 0 18px rgba(34, 211, 238, 0.36);
+            transform: rotate(-24deg);
+            animation: sweep-pulse 4.5s ease-in-out infinite;
+        }
+
+        .guide-heading {
+            max-width: 780px;
+            margin: clamp(38px, 7vh, 76px) 0 30px;
+        }
+
+        .guide-heading h1 {
+            margin: 16px 0 10px;
+            color: #f8fafc;
+            font-size: clamp(2.1rem, 4.5vw, 3.8rem);
+            font-weight: 800;
+            letter-spacing: -0.04em;
+        }
+
+        .guide-heading p {
+            color: #9fb0c5;
+            line-height: 1.8;
+        }
+
+        .guide-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .guide-card {
+            position: relative;
+            min-height: 210px;
+            padding: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(125, 211, 252, 0.17);
+            border-radius: 20px;
+            background: linear-gradient(150deg, rgba(17, 31, 51, 0.86), rgba(8, 15, 29, 0.9));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.06), 0 18px 38px rgba(0, 0, 0, 0.2);
+            transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+        }
+
+        .guide-card:hover {
+            border-color: rgba(103, 232, 249, 0.42);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.3), 0 0 22px rgba(34, 211, 238, 0.07);
+            transform: translateY(-3px);
+        }
+
+        .guide-step {
+            color: #67e8f9;
+            font: 700 0.65rem "JetBrains Mono", monospace;
+            letter-spacing: 0.15em;
+        }
+
+        .guide-card-icon {
+            display: grid;
+            width: 42px;
+            height: 42px;
+            margin: 18px 0 14px;
+            place-items: center;
+            border: 1px solid rgba(103, 232, 249, 0.24);
+            border-radius: 13px;
+            color: #a5f3fc;
+            background: rgba(8, 145, 178, 0.12);
+        }
+
+        .guide-card h2 {
+            margin: 0 0 8px;
+            color: #eaf6ff;
+            font-size: 0.94rem;
+            font-weight: 700;
+        }
+
+        .guide-card p {
+            margin: 0;
+            color: #96a9bf;
+            font-size: 0.78rem;
+            line-height: 1.75;
+        }
+
+        .guide-controls {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            margin-top: 16px;
+        }
+
+        .guide-control-card {
+            padding: 20px 22px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 20px;
+            background: rgba(10, 18, 33, 0.72);
+        }
+
+        .guide-control-card h2 {
+            margin: 0 0 12px;
+            color: #dbeafe;
+            font-size: 0.95rem;
+        }
+
+        .guide-control-card ul {
+            display: grid;
+            gap: 8px;
+            margin: 0;
+            padding-left: 18px;
+            color: #9fb0c5;
+            font-size: 0.78rem;
+            line-height: 1.65;
+        }
+
+        .guide-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.15);
+        }
+
+        .guide-footer p {
+            max-width: 650px;
+            margin: 0;
+            color: #94a3b8;
+            font-size: 0.76rem;
+            line-height: 1.7;
+        }
+
+        @keyframes orbit-drift {
+            from { rotate: 0deg; }
+            to { rotate: 360deg; }
+        }
+
+        @keyframes screen-enter {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes sweep-pulse {
+            0%, 100% { opacity: 0.35; }
+            50% { opacity: 0.9; }
+        }
+
+        @media (max-width: 900px) {
+            .welcome-layout {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 32px;
+                padding-top: 44px;
+            }
+
+            .hero-visual {
+                min-height: 360px;
+            }
+
+            .guide-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 600px) {
+            .site-shell {
+                padding: 14px 16px 26px;
+            }
+
+            .screen-nav {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 14px;
+                padding-bottom: 16px;
+            }
+
+            .screen-nav-actions,
+            .screen-cta-row {
+                width: 100%;
+            }
+
+            .screen-nav-actions .screen-btn,
+            .screen-cta-row .screen-btn {
+                flex: 1;
+                padding-inline: 12px;
+                font-size: 0.74rem;
+            }
+
+            .welcome-layout {
+                gap: 26px;
+                padding: 38px 0 24px;
+            }
+
+            .welcome-title {
+                font-size: clamp(0.95rem, 5.5vw, 1.25rem);
+            }
+
+            .welcome-brand-kicker {
+                font-size: clamp(1.5rem, 7.5vw, 2rem);
+            }
+
+            .hero-visual {
+                min-height: 310px;
+                border-radius: 24px;
+            }
+
+            .hero-readout-left {
+                top: 9%;
+                left: 4%;
+            }
+
+            .hero-readout-right {
+                right: 4%;
+                bottom: 8%;
+            }
+
+            .guide-heading {
+                margin-top: 38px;
+            }
+
+            .guide-grid,
+            .guide-controls {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .guide-card {
+                min-height: 0;
+            }
+
+            .guide-footer {
+                align-items: stretch;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500 selection:text-white screen-active">
+
+    <section id="welcomeScreen" class="site-screen" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+        <div class="site-shell">
+            <nav class="screen-nav" aria-label="เมนูหลัก">
+                <div class="screen-brand">
+                    <span class="screen-brand-icon" aria-hidden="true">
+                        <svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 2 4 14h7l-1 8 10-13h-7l1-7Z"/>
+                        </svg>
+                    </span>
+                    <span>
+                        <span class="screen-brand-title">KINETIC FOOTSTEP ENERGY GENERATION SYSTEM</span>
+                        <span class="screen-brand-subtitle">FOOTSTEP GENERATOR / 3D SIMULATOR</span>
+                    </span>
+                </div>
+                <div class="screen-nav-actions">
+                    <button type="button" class="screen-btn" data-screen="guide">รู้จักระบบ</button>
+                    <button type="button" class="screen-btn screen-btn-primary" data-screen="simulator">
+                        เข้าสู่ Simulation <span aria-hidden="true">→</span>
+                    </button>
+                </div>
+            </nav>
+
+            <div class="welcome-layout">
+                <div class="welcome-copy">
+                    <h1 id="welcomeTitle" class="welcome-brand-kicker">KINETIC FOOTSTEP ENERGY GENERATION SYSTEM</h1>
+                    <p class="welcome-title">
+                        เปลี่ยนทุกก้าว
+                        <span>ให้กลายเป็นพลังงาน</span>
+                    </p>
+                    <p class="welcome-description">
+                        ทดลองแนวคิดการผลิตไฟฟ้าจากแรงเหยียบ ผ่านชุดเฟืองทด มอเตอร์กำเนิดไฟฟ้า
+                        ไดโอด และคาปาซิเตอร์ พร้อมดูการทำงานของหลอดไฟแบบเรียลไทม์
+                    </p>
+                    <div class="screen-cta-row">
+                        <button type="button" class="screen-btn screen-btn-primary" data-screen="simulator">
+                            <span>เริ่มทดลองระบบ</span><span aria-hidden="true">↗</span>
+                        </button>
+                        <button type="button" class="screen-btn" data-screen="guide">
+                            อธิบายการทำงาน
+                        </button>
+                    </div>
+                    <div class="screen-meta" aria-label="คุณสมบัติของระบบจำลอง">
+                        <span class="screen-chip"><i></i> 3-STAGE GEARBOX</span>
+                        <span class="screen-chip"><i></i> ENERGY STORAGE</span>
+                        <span class="screen-chip"><i></i> INTERACTIVE 3D</span>
+                    </div>
+                </div>
+
+                <div class="hero-visual" aria-hidden="true">
+                    <div class="hero-orbit"></div>
+                    <div class="hero-orbit hero-orbit-inner"></div>
+                    <div class="hero-sweep"></div>
+                    <div class="hero-core">
+                        <svg viewBox="0 0 72 72" fill="none">
+                            <path d="M42 6 19 39h15l-4 27 24-37H38l4-23Z" fill="url(#energyBolt)" stroke="#cffafe" stroke-width="2" stroke-linejoin="round"/>
+                            <defs>
+                                <linearGradient id="energyBolt" x1="20" y1="8" x2="53" y2="62" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#a5f3fc"/>
+                                    <stop offset="1" stop-color="#38bdf8"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <span class="hero-core-label">STEP → POWER</span>
+                    </div>
+                    <div class="hero-readout hero-readout-left">
+                        <span>INPUT FORCE</span>
+                        <strong>450 N</strong>
+                    </div>
+                    <div class="hero-readout hero-readout-right">
+                        <span>GEAR TRAIN</span>
+                        <strong>27 : 1</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="guideScreen" class="site-screen" role="dialog" aria-modal="true" aria-labelledby="guideTitle" aria-hidden="true" hidden>
+        <div class="site-shell">
+            <nav class="screen-nav" aria-label="เมนูคำอธิบายระบบ">
+                <div class="screen-brand">
+                    <span class="screen-brand-icon" aria-hidden="true">
+                        <svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5M12 17.5h.01"/>
+                        </svg>
+                    </span>
+                    <span>
+                        <span class="screen-brand-title">SYSTEM GUIDE</span>
+                        <span class="screen-brand-subtitle">HOW THE ENERGY FLOWS</span>
+                    </span>
+                </div>
+                <div class="screen-nav-actions">
+                    <button type="button" class="screen-btn" data-screen="welcome">← หน้าหลัก</button>
+                    <button type="button" class="screen-btn screen-btn-primary" data-screen="simulator">
+                        ไปหน้าทดลอง <span aria-hidden="true">→</span>
+                    </button>
+                </div>
+            </nav>
+
+            <div class="guide-heading">
+                <div class="screen-kicker">FROM FOOTSTEP TO LIGHT</div>
+                <h1 id="guideTitle">ระบบเปลี่ยนแรงเหยียบเป็นไฟฟ้าอย่างไร</h1>
+                <p>ติดตามการไหลของพลังงานตั้งแต่แป้นเหยียบ ไปจนถึงหลอดไฟ และลองปรับค่าต่าง ๆ ได้ในหน้า Simulation</p>
+            </div>
+
+            <div class="guide-grid">
+                <article class="guide-card">
+                    <div class="guide-step">01 / INPUT</div>
+                    <div class="guide-card-icon" aria-hidden="true">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 3v7m10-7v7M5 10h14l-2 10H7L5 10Zm3 3v4m4-4v4m4-4v4"/>
+                        </svg>
+                    </div>
+                    <h2>แรงเหยียบ</h2>
+                    <p>กดแป้นให้ยุบ สปริงจะเก็บแรงและดึงเชือกเพื่อเริ่มขับกลไก เมื่อปล่อยแป้น สปริงจะดันกลับ</p>
+                </article>
+                <article class="guide-card">
+                    <div class="guide-step">02 / MECHANICAL</div>
+                    <div class="guide-card-icon" aria-hidden="true">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <circle cx="8" cy="12" r="5"/>
+                            <circle cx="17" cy="12" r="3"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 4v3m0 10v3m-8-8h3m10 0h2m2-5v2m0 6v2"/>
+                        </svg>
+                    </div>
+                    <h2>ชุดเฟืองและมอเตอร์</h2>
+                    <p>เฟือง compound 3 ขั้นเพิ่มความเร็วรอบ แล้วส่งกำลังไปหมุนมอเตอร์เพื่อสร้างแรงดันไฟฟ้า</p>
+                </article>
+                <article class="guide-card">
+                    <div class="guide-step">03 / STORAGE</div>
+                    <div class="guide-card-icon" aria-hidden="true">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 4v16m8-16v16M5 7h3m8 0h3m-14 10h3m8 0h3"/>
+                        </svg>
+                    </div>
+                    <h2>ไดโอดและคาปาซิเตอร์</h2>
+                    <p>ไดโอดช่วยให้กระแสไหลทิศทางเดียว ส่วนคาปาซิเตอร์เก็บประจุไว้ใช้หลังจากหยุดเหยียบ</p>
+                </article>
+                <article class="guide-card">
+                    <div class="guide-step">04 / OUTPUT</div>
+                    <div class="guide-card-icon" aria-hidden="true">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 18h6m-5 3h4m-2-20a7 7 0 0 0-4 12.7c.5.4 1 1.3 1 2.3h6c0-1 .5-1.9 1-2.3A7 7 0 0 0 12 1Z"/>
+                        </svg>
+                    </div>
+                    <h2>สวิตช์และหลอดไฟ</h2>
+                    <p>กดสวิตช์เพื่อจ่ายพลังงานจากคาปาซิเตอร์ไปยังหลอด เลือกทรงและสีเพื่อทดลองความต่างได้</p>
+                </article>
+            </div>
+
+            <div class="guide-controls">
+                <article class="guide-control-card">
+                    <h2>การควบคุมการทดลอง</h2>
+                    <ul>
+                        <li>กดค้างที่ปุ่มเหยียบ หรือใช้ Spacebar เพื่อกดแป้น</li>
+                        <li>กด Auto Walk เพื่อจำลองการเหยียบซ้ำอัตโนมัติ</li>
+                        <li>กดค้างสวิตช์เพื่อจ่ายไฟ หรือใช้ MODE เพื่อล็อกเปิด/ปิด</li>
+                    </ul>
+                </article>
+                <article class="guide-control-card">
+                    <h2>ค่าที่ปรับเปลี่ยนได้</h2>
+                    <ul>
+                        <li>แรงเหยียบ อัตราทดจำลอง ความต้านทาน และความแข็งสปริง</li>
+                        <li>ชนิดไดโอดและค่าคาปาซิเตอร์เพื่อดูผลต่อการเก็บประจุ</li>
+                        <li>รูปทรงและสีหลอดไฟ โดยแต่ละสีมีแรงดันเริ่มสว่างต่างกัน</li>
+                    </ul>
+                </article>
+            </div>
+
+            <div class="guide-footer">
+                <p>แผงตัวเลขและกราฟในหน้า Simulation แสดงแรงดันมอเตอร์ แรงดันคาปาซิเตอร์ กระแส และพลังงานสะสมแบบเรียลไทม์</p>
+                <button type="button" class="screen-btn screen-btn-primary" data-screen="simulator">
+                    เข้าไปทดลองระบบ <span aria-hidden="true">↗</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Top Header / Engineering HUD Bar -->
+    <header class="border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md sticky top-0 z-30" inert aria-hidden="true">
+        <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+                    <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base md:text-lg font-bold tracking-wider text-white uppercase leading-tight">
+                        KINETIC FOOTSTEP ENERGY GENERATION SYSTEM
+                    </h1>
+                    <p class="text-xs text-slate-400">
+                        ระบบผลิตไฟฟ้าจากแรงเหยียบผ่านกลไกทดเฟืองและวงจรเก็บประจุ • <span class="text-sky-400 font-mono">3D PROTOTYPE SIMULATOR</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Quick Status & Controls -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button type="button" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer" data-screen="welcome">
+                    หน้าแรก
+                </button>
+                <button type="button" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-900/70 transition cursor-pointer" data-screen="guide">
+                    วิธีใช้
+                </button>
+                <button id="btnAutoStep" type="button" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-2 transition cursor-pointer">
+                    <span id="autoDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span>เหยียบอัตโนมัติ (Auto Walk)</span>
+                </button>
+                <button id="btnReset" type="button" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-900 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-800 hover:border-rose-800/60 transition cursor-pointer">
+                    รีเซ็ตประจุ (Discharge)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Simulation Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4" inert aria-hidden="true">
+
+        <!-- Left / Center Viewport: Mechanical & Electrical Live Simulation (8 cols on desktop) -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+
+            <!-- Dual Interactive Canvas Container -->
+            <div class="grid grid-cols-1 gap-4">
+
+                <!-- 1. Interactive 3D Mechanical & Circuit Prototype View -->
+                <div class="hud-panel rounded-2xl overflow-hidden flex flex-col relative">
+                    <div class="px-4 py-2.5 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-slate-900/60">
+                        <div class="flex items-center gap-2">
+                            <span id="sceneStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                            <h2 class="text-xs sm:text-sm font-semibold text-slate-200">
+                                1. โมเดล 3D ต้นแบบและชุดกลไก <span class="text-sky-400 font-mono text-xs">(3D INTERACTIVE)</span>
+                            </h2>
+                        </div>
+                        <!-- Quick Camera Presets -->
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" data-cam="iso" class="cam-preset-btn px-2 py-0.5 rounded text-[11px] font-mono bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 transition cursor-pointer">
+                                มุมรวม 3D
+                            </button>
+                            <button type="button" data-cam="tensioner" class="cam-preset-btn px-2 py-0.5 rounded text-[11px] font-mono bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition cursor-pointer">
+                                ตัวตึงเชือก
+                            </button>
+                            <button type="button" data-cam="gears" class="cam-preset-btn px-2 py-0.5 rounded text-[11px] font-mono bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition cursor-pointer">
+                                ชุดเฟืองทด 3 ขั้น
+                            </button>
+                            <button type="button" data-cam="circuit" class="cam-preset-btn px-2 py-0.5 rounded text-[11px] font-mono bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition cursor-pointer">
+                                บอร์ดวงจร
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-[380px] sm:h-[430px] bg-gradient-to-b from-slate-925 to-slate-950" id="mechCanvasWrapper">
+                        <canvas id="mechCanvas"></canvas>
+
+                        <!-- On-screen 3D Initialization / Fallback Status Overlay -->
+                        <div id="sceneStatusOverlay" class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-slate-950/90 backdrop-blur-sm z-20 transition-opacity duration-300">
+                            <div id="sceneSpinner" class="w-9 h-9 rounded-full border-2 border-sky-400 border-t-transparent animate-spin mb-3"></div>
+                            <p id="sceneStatusTitle" class="text-sm font-semibold text-sky-300">กำลังเริ่มต้นโมเดล 3D...</p>
+                            <p id="sceneStatusDesc" class="text-xs text-slate-400 mt-1 max-w-md">กำลังเตรียมระบบ Three.js, แสงเงา และชิ้นส่วนกลไกต้นแบบ</p>
+                            <button id="btnRetry3D" type="button" class="hidden mt-4 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition cursor-pointer">
+                                ลองโหลดโมเดล 3D อีกครั้ง
+                            </button>
+                        </div>
+
+                        <!-- Top-Left 3D Interaction Helper Pill -->
+                        <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1 z-10">
+                            <span id="pedalHoverBadge" class="bg-slate-900/85 backdrop-blur-md px-2.5 py-1 rounded-lg border border-sky-500/30 text-[11px] text-sky-300 shadow">
+                                คลิกที่แผ่นรองเหยียบสีฟ้าด้านบนเพื่อเหยียบ • ลากเพื่อหมุน 360°
+                            </span>
+                        </div>
+
+                        <!-- Bottom Telemetry Overlay -->
+                        <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none text-[11px] text-slate-300 z-10">
+                            <span class="bg-slate-900/85 backdrop-blur-md px-2.5 py-1 rounded-lg border border-slate-800">
+                                ระยะยุบแป้น: <strong id="hudCompression" class="text-sky-400 font-mono">0.0 mm</strong>
+                            </span>
+                            <span class="bg-slate-900/85 backdrop-blur-md px-2.5 py-1 rounded-lg border border-slate-800">
+                                รอบมอเตอร์: <strong id="hudMotorRpm" class="text-emerald-400 font-mono">0 RPM</strong>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Electronic Circuit & Energy Flow View -->
+                <div class="hud-panel rounded-2xl overflow-hidden flex flex-col relative">
+                    <div class="px-4 py-2.5 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/60">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            <h2 class="text-xs sm:text-sm font-semibold text-slate-200">
+                                2. แผนภาพวงจรและการไหลของไฟ <span class="text-slate-400 font-normal">(Schematic)</span>
+                            </h2>
+                        </div>
+                        <span id="diodeStateBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700">
+                            DIODE: IDLE
+                        </span>
+                    </div>
+
+                    <div class="relative w-full h-[380px] sm:h-[430px] bg-slate-950" id="circuitCanvasWrapper">
+                        <canvas id="circuitCanvas"></canvas>
+                        <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none text-[11px]">
+                            <span class="bg-slate-900/85 px-2.5 py-1 rounded-lg border border-slate-800 text-slate-300">
+                                สถานะสวิตช์: <strong id="hudSwitchState" class="text-amber-400 font-mono">เปิดวงจร (OPEN)</strong>
+                            </span>
+                            <span class="bg-slate-900/85 px-2.5 py-1 rounded-lg border border-slate-800 text-slate-300">
+                                หลอด LED: <strong id="hudLedState" class="text-slate-500 font-mono">ดับ (OFF)</strong>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Action Controls Bar (Footstep Pedal + Tactile Switch) -->
+            <div class="hud-panel rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                <!-- Footstep Trigger Button -->
+                <button id="btnStep" type="button" class="hud-glow-btn w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-bold shadow-lg shadow-sky-500/25 flex items-center justify-between group cursor-pointer">
+                    <div class="flex items-center gap-3 text-left">
+                        <div class="w-11 h-11 rounded-xl bg-slate-950/20 flex items-center justify-center shrink-0">
+                            <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-base sm:text-lg leading-tight">เหยียบแป้น (STEP PEDAL)</div>
+                            <div class="text-xs font-medium text-slate-900/80">กดค้างเพื่อเหยียบลง • ปล่อยเพื่อคืนตัว (หรือกด Spacebar)</div>
+                        </div>
+                    </div>
+                    <span class="hidden md:inline-block text-xs font-mono bg-slate-950/20 px-2.5 py-1 rounded-lg">SPACE</span>
+                </button>
+
+                <!-- Tactile Switch Control -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <button id="btnSwitchHold" type="button" class="hud-glow-btn flex-1 py-4 px-4 rounded-2xl bg-slate-800 hover:bg-slate-750 border-2 border-amber-500/50 text-white font-semibold flex items-center gap-3 cursor-pointer">
+                        <div id="switchIconBox" class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shrink-0 transition-colors">
+                            <span id="switchLedDot" class="w-4 h-4 rounded-full bg-slate-600 transition-all"></span>
+                        </div>
+                        <div class="text-left">
+                            <div class="text-sm sm:text-base leading-tight text-amber-300">กดสวิตช์จ่ายไฟ (HOLD SWITCH)</div>
+                            <div class="text-xs text-slate-400">กดค้างเพื่อจ่ายไฟให้หลอดที่เลือก (แรงดันเริ่มสว่างต่างกันตามสี)</div>
+                        </div>
+                    </button>
+
+                    <button id="btnSwitchLatch" type="button" title="ล็อกสวิตช์เปิด/ปิดค้างไว้" class="py-3 sm:py-4 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 flex flex-col items-center justify-center gap-1 shrink-0 cursor-pointer transition">
+                        <span class="text-[10px] text-slate-400 uppercase font-mono">MODE</span>
+                        <span id="latchLabel" class="text-sky-400">ล็อกสวิตช์</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Real-time Telemetry & Mini Oscilloscope -->
+            <div class="hud-panel rounded-2xl p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                <!-- 4 Digital Gauges -->
+                <div class="md:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                        <div class="text-[11px] text-slate-400">แรงดันมอเตอร์</div>
+                        <div class="text-[10px] font-mono text-slate-500 mb-1">MOTOR GEN (V)</div>
+                        <div id="valMotorV" class="text-lg sm:text-xl font-bold font-mono text-sky-400">0.00 V</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                        <div class="text-[11px] text-slate-400">แรงดันคาปาซิเตอร์</div>
+                        <div class="text-[10px] font-mono text-slate-500 mb-1">CAPACITOR (V)</div>
+                        <div id="valCapV" class="text-lg sm:text-xl font-bold font-mono text-emerald-400">0.00 V</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                        <div class="text-[11px] text-slate-400">กระแสไหลเข้า LED</div>
+                        <div class="text-[10px] font-mono text-slate-500 mb-1">CURRENT (mA)</div>
+                        <div id="valCurrent" class="text-lg sm:text-xl font-bold font-mono text-rose-400">0.0 mA</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                        <div class="text-[11px] text-slate-400">พลังงานสะสม</div>
+                        <div class="text-[10px] font-mono text-slate-500 mb-1">STORED (mJ)</div>
+                        <div id="valEnergy" class="text-lg sm:text-xl font-bold font-mono text-amber-400">0.0 mJ</div>
+                    </div>
+                </div>
+
+                <!-- Live Oscilloscope Canvas -->
+                <div class="md:col-span-5 bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex flex-col">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1 px-1">
+                        <span>OSCILLOSCOPE (VOLTAGE WAVEFORM)</span>
+                        <div class="flex items-center gap-2">
+                            <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-sky-400 inline-block"></i>V_Gen</span>
+                            <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></i>V_Cap</span>
+                        </div>
+                    </div>
+                    <div class="h-[68px] w-full">
+                        <canvas id="scopeCanvas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sidebar: System Parameters & Engineering Guide (4 cols on desktop) -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+
+            <!-- Parameters Tuning Card -->
+            <div class="hud-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-white">ปรับแต่งพารามิเตอร์ระบบ</h3>
+                        <p class="text-xs text-slate-400">System & Component Parameters</p>
+                    </div>
+                    <span class="text-xs font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/50 px-2.5 py-1 rounded-lg">
+                        REAL-TIME
+                    </span>
+                </div>
+
+                <!-- Footstep Force -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <label for="sliderForce" class="text-slate-300 font-medium">แรงเหยียบ (Footstep Force)</label>
+                        <span id="lblForce" class="font-mono text-sky-400 font-semibold">450 N (~45 kg)</span>
+                    </div>
+                    <input id="sliderForce" type="range" min="150" max="800" step="10" value="450" class="w-full">
+                    <p class="text-[11px] text-slate-500">แรงกดมากทำให้แป้นยุบเร็วและดึงเชือกหมุนเฟืองด้วยความเร็วสูงขึ้น</p>
+                </div>
+
+                <!-- Gear Ratio -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <label for="sliderGear" class="text-slate-300 font-medium">อัตราทดจำลอง (Overdrive Gear Ratio)</label>
+                        <span id="lblGear" class="font-mono text-sky-400 font-semibold">1 : 27</span>
+                    </div>
+                    <input id="sliderGear" type="range" min="6" max="32" step="1" value="27" class="w-full">
+                    <p class="text-[11px] text-slate-500">ชุด compound 3 ขั้นในโมเดลมีอัตราทดจริง 27:1; ค่านี้ใช้ปรับอัตราทดในการจำลอง</p>
+                </div>
+
+                <!-- LED Load / Resistor Tuning -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <label for="sliderLoad" class="text-slate-300 font-medium">ภาระโหลด / ความต้านทาน (LED Load)</label>
+                        <span id="lblLoad" class="font-mono text-sky-400 font-semibold">38 Ω (Standard)</span>
+                    </div>
+                    <input id="sliderLoad" type="range" min="15" max="100" step="1" value="38" class="w-full">
+                    <p class="text-[11px] text-slate-500">ปรับความต้านทานโหลดเพื่อดูความสว่างของ LED และระยะเวลาการคายประจุ</p>
+                </div>
+
+                <!-- Spring Stiffness -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <label for="sliderSpring" class="text-slate-300 font-medium">ความแข็งสปริง 4 เสา (Spring Stiffness)</label>
+                        <span id="lblSpring" class="font-mono text-sky-400 font-semibold">ปานกลาง (Medium)</span>
+                    </div>
+                    <input id="sliderSpring" type="range" min="1" max="3" step="1" value="2" class="w-full">
+                </div>
+
+                <!-- Diode Selection -->
+                <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
+                    <label class="block text-xs text-slate-300 font-medium">ชนิดไดโอดกันไฟย้อน (Rectifier Diode)</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-diode="silicon" class="diode-btn active py-2 px-3 rounded-xl text-xs font-medium border border-sky-500 bg-sky-500/15 text-sky-300 text-left transition cursor-pointer">
+                            <div class="font-bold">1N4007 (Silicon)</div>
+                            <div class="text-[10px] opacity-80">แรงดันตกคร่อม ~0.70V</div>
+                        </button>
+                        <button type="button" data-diode="schottky" class="diode-btn py-2 px-3 rounded-xl text-xs font-medium border border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-600 text-left transition cursor-pointer">
+                            <div class="font-bold">1N5819 (Schottky)</div>
+                            <div class="text-[10px] opacity-80">ตกคร่อมต่ำ ~0.22V</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Capacitor Value -->
+                <div class="space-y-1.5">
+                    <label class="block text-xs text-slate-300 font-medium">ขนาดคาปาซิเตอร์เก็บประจุ (Capacitor)</label>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button type="button" data-cap="220" class="cap-btn py-2 px-1 rounded-xl text-xs font-mono border border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-600 transition cursor-pointer">220µF</button>
+                        <button type="button" data-cap="470" class="cap-btn py-2 px-1 rounded-xl text-xs font-mono border border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-600 transition cursor-pointer">470µF</button>
+                        <button type="button" data-cap="1000" class="cap-btn active py-2 px-1 rounded-xl text-xs font-mono border border-emerald-500 bg-emerald-500/15 text-emerald-300 font-bold transition cursor-pointer">1000µF</button>
+                        <button type="button" data-cap="2200" class="cap-btn py-2 px-1 rounded-xl text-xs font-mono border border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-600 transition cursor-pointer">2200µF</button>
+                    </div>
+                    <p class="text-[11px] text-slate-500">ค่า µF น้อยแรงดันขึ้นไวแต่ไฟหมดเร็ว • ค่า µF มากเก็บไฟได้นานแต่ต้องเหยียบหลายครั้ง</p>
+                </div>
+
+                <div class="space-y-2 pt-2 border-t border-slate-800/80">
+                    <label class="block text-xs text-slate-300 font-medium">เลือกทรงและสีหลอดไฟ</label>
+                    <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="รูปทรงหลอดไฟ">
+                        <button type="button" data-bulb-shape="round" aria-pressed="true" class="bulb-shape-btn active py-2 px-2 rounded-xl text-xs font-medium border border-sky-500 bg-sky-500/15 text-sky-300 transition cursor-pointer">
+                            ● หลอดกลม
+                        </button>
+                        <button type="button" data-bulb-shape="heart" aria-pressed="false" class="bulb-shape-btn py-2 px-2 rounded-xl text-xs font-medium border border-slate-700 bg-slate-900 text-slate-400 transition cursor-pointer">
+                            ♥ รูปหัวใจ
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="สีหลอดไฟ">
+                        <button type="button" data-bulb-color="red" aria-pressed="true" class="bulb-color-btn active flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] border border-rose-500 bg-rose-500/15 text-rose-200 cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-red-500"></span>แดง
+                        </button>
+                        <button type="button" data-bulb-color="blue" aria-pressed="false" class="bulb-color-btn flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] border border-slate-700 bg-slate-900 text-slate-400 cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-blue-500"></span>น้ำเงิน
+                        </button>
+                        <button type="button" data-bulb-color="green" aria-pressed="false" class="bulb-color-btn flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] border border-slate-700 bg-slate-900 text-slate-400 cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-green-500"></span>เขียว
+                        </button>
+                        <button type="button" data-bulb-color="yellow" aria-pressed="false" class="bulb-color-btn flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] border border-slate-700 bg-slate-900 text-slate-400 cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-yellow-400"></span>เหลือง
+                        </button>
+                        <button type="button" data-bulb-color="purple" aria-pressed="false" class="bulb-color-btn flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] border border-slate-700 bg-slate-900 text-slate-400 cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-purple-500"></span>ม่วง
+                        </button>
+                        <button type="button" data-bulb-color="cyan" aria-pressed="false" class="bulb-color-btn flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] border border-slate-700 bg-slate-900 text-slate-400 cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-cyan-500"></span>ฟ้า
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Engineering Guide / Component Breakdown -->
+            <div class="hud-panel rounded-2xl p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+                <div>
+                    <h3 class="text-sm font-bold text-white mb-2 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span>ลำดับการทำงานจริงของต้นแบบ</span>
+                    </h3>
+                    <ol class="space-y-2 text-xs text-slate-300 list-decimal list-inside leading-relaxed">
+                        <li><strong class="text-sky-300">แผ่นเหยียบ & สปริง 4 เสา:</strong> กดแผ่นอะคริลิกบนที่มีแผ่นรองเหยียบสีฟ้าให้ยุบลง ดึงเชือกผ่านรอกสีแดงตรงกลาง เมื่อยกเท้าออก สปริง 4 มุมจะดันแผ่นกลับ</li>
+                        <li><strong class="text-rose-300">เสาตัวตึงเชือก:</strong> เชือกจากแกนเฟืองผูกด้วยห่วงแดงเข้ากับเสา PVC ที่ตั้งตรงหน้าเฟืองด้านซ้าย</li>
+                        <li><strong class="text-sky-300">ชุดเฟือง compound 3 ขั้น:</strong> เฟือง 48 ฟันขับเฟือง 16 ฟันในแต่ละขั้น รวมอัตราทด 27:1; เฟืองประกบใช้เพลาร่วม มีคลัตช์ทางเดียวและเพลาทั้ง 4 รองรับด้วยตลับลูกปืนสองด้าน</li>
+                        <li><strong class="text-amber-300">ไดโอด & คาปาซิเตอร์:</strong> ไดโอดส่งไฟขั้วบวกไปชาร์จคาปาซิเตอร์ ส่วนสายดำต่อขั้วลบกลับ</li>
+                        <li><strong class="text-emerald-300">สวิตช์ 4 ขา & หลอดไฟ:</strong> สายแดงและดำผ่านสวิตช์ไปยังหลอด เลือกทรงกลมหรือหัวใจและสีได้ 6 สี</li>
+                    </ol>
+                </div>
+
+                <div class="p-3 rounded-xl bg-sky-950/40 border border-sky-800/50 text-[11px] text-sky-200">
+                    <strong>คำแนะนำการทดลอง:</strong> เหยียบแป้นเพื่อชาร์จคาปาซิเตอร์ แล้วกด <strong>กดสวิตช์จ่ายไฟ</strong> เพื่อดูหลอดสีที่เลือกสว่างและกราฟแรงดันลดลงครับ
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * KINETIC FOOTSTEP ENERGY GENERATION SYSTEM
+         * Reliable Three.js + 2D Schematic + Oscilloscope Simulator
+         */
+
+        // --- System State & Parameters ---
+        const state = {
+            plateCompression: 0,      // 0.0 (top rest) to 1.0 (fully depressed)
+            plateVelocity: 0,
+            isStepping: false,
+            autoWalk: false,
+            autoTimer: 0,
+            pulleyAngle: 0,
+            driveSpoolAngle: 0,
+            motorAngle: 0,
+            motorAngularVel: 0,
+
+            // Parameters
+            footForce: 450,           // Newtons (150 - 800)
+            gearRatio: 27,            // matches the modeled 3-stage train
+            loadResistance: 38,       // Ohms (15 - 100)
+            springLevel: 2,           // 1 (Soft), 2 (Medium), 3 (Stiff)
+            diodeType: 'silicon',     // 'silicon' (0.70V) or 'schottky' (0.22V)
+            capacitanceUF: 1000,      // microFarads (220, 470, 1000, 2200)
+            bulbShape: 'round',
+            bulbColor: 'red',
+
+            // Electrical state
+            motorVoltage: 0,
+            capVoltage: 0,
+            diodeCurrentMA: 0,
+            ledCurrentMA: 0,
+            switchPressed: false,
+            switchLatched: false,
+            diodeConducting: false,
+
+            // Oscilloscope & animation state
+            historyMotorV: new Array(140).fill(0),
+            historyCapV: new Array(140).fill(0),
+            particleOffset: 0
+        };
+
+        const BULB_COLORS = {
+            red: { label: 'แดง', color: 0xef4444, emissive: 0xff1e38, css: '#ef4444', rgb: '239, 68, 68', off: '#7f1d1d', forwardVoltage: 1.95 },
+            blue: { label: 'น้ำเงิน', color: 0x3b82f6, emissive: 0x60a5fa, css: '#3b82f6', rgb: '59, 130, 246', off: '#1e3a8a', forwardVoltage: 2.8 },
+            green: { label: 'เขียว', color: 0x22c55e, emissive: 0x4ade80, css: '#22c55e', rgb: '34, 197, 94', off: '#14532d', forwardVoltage: 2.2 },
+            yellow: { label: 'เหลือง', color: 0xfacc15, emissive: 0xfde047, css: '#facc15', rgb: '250, 204, 21', off: '#713f12', forwardVoltage: 2.1 },
+            purple: { label: 'ม่วง', color: 0xa855f7, emissive: 0xc084fc, css: '#a855f7', rgb: '168, 85, 247', off: '#581c87', forwardVoltage: 3.0 },
+            cyan: { label: 'ฟ้า', color: 0x06b6d4, emissive: 0x22d3ee, css: '#06b6d4', rgb: '6, 182, 212', off: '#164e63', forwardVoltage: 2.8 }
+        };
+
+        // --- DOM References ---
+        const mechCanvas = document.getElementById('mechCanvas');
+        const circuitCanvas = document.getElementById('circuitCanvas');
+        const circuitCtx = circuitCanvas.getContext('2d');
+        const scopeCanvas = document.getElementById('scopeCanvas');
+        const scopeCtx = scopeCanvas.getContext('2d');
+
+        // 3D Status Overlay Elements
+        const sceneStatusDot = document.getElementById('sceneStatusDot');
+        const sceneStatusOverlay = document.getElementById('sceneStatusOverlay');
+        const sceneSpinner = document.getElementById('sceneSpinner');
+        const sceneStatusTitle = document.getElementById('sceneStatusTitle');
+        const sceneStatusDesc = document.getElementById('sceneStatusDesc');
+        const btnRetry3D = document.getElementById('btnRetry3D');
+
+        // HUD Readouts
+        const hudCompression = document.getElementById('hudCompression');
+        const hudMotorRpm = document.getElementById('hudMotorRpm');
+        const pedalHoverBadge = document.getElementById('pedalHoverBadge');
+        const diodeStateBadge = document.getElementById('diodeStateBadge');
+        const hudSwitchState = document.getElementById('hudSwitchState');
+        const hudLedState = document.getElementById('hudLedState');
+        const valMotorV = document.getElementById('valMotorV');
+        const valCapV = document.getElementById('valCapV');
+        const valCurrent = document.getElementById('valCurrent');
+        const valEnergy = document.getElementById('valEnergy');
+
+        // Controls
+        const btnStep = document.getElementById('btnStep');
+        const btnAutoStep = document.getElementById('btnAutoStep');
+        const autoDot = document.getElementById('autoDot');
+        const btnReset = document.getElementById('btnReset');
+        const btnSwitchHold = document.getElementById('btnSwitchHold');
+        const btnSwitchLatch = document.getElementById('btnSwitchLatch');
+        const latchLabel = document.getElementById('latchLabel');
+        const switchLedDot = document.getElementById('switchLedDot');
+
+        // Sliders
+        const sliderForce = document.getElementById('sliderForce');
+        const lblForce = document.getElementById('lblForce');
+        const sliderGear = document.getElementById('sliderGear');
+        const lblGear = document.getElementById('lblGear');
+        const sliderLoad = document.getElementById('sliderLoad');
+        const lblLoad = document.getElementById('lblLoad');
+        const sliderSpring = document.getElementById('sliderSpring');
+        const lblSpring = document.getElementById('lblSpring');
+
+        // =========================================================================
+        // 3D SCENE SETUP (THREE.JS PROTOTYPE MODEL)
+        // =========================================================================
+        let scene = null;
+        let camera = null;
+        let renderer = null;
+        let controls = null;
+        let is3DReady = false;
+
+        // Shared mechanical layout dimensions so physics & 3D stay in sync
+        const MECH_DIM = {
+            baseTopY: 0.16,
+            lowerPillarH: 2.25,
+            midFrameThickness: 0.14,
+            topRestY: 4.65,
+            maxStroke3D: 0.72,
+            shaftY: 0.96,
+            px: 1.85,
+            pzFront: 1.45,
+            pzBack: -2.05
+        };
+        const MID_Y = MECH_DIM.baseTopY + MECH_DIM.lowerPillarH + MECH_DIM.midFrameThickness / 2; // 2.48
+        const DRIVE_PIVOT = {
+            x: 0.10,
+            y: MECH_DIM.shaftY,
+            z: 0.05
+        };
+        const DRIVE_OFFSET_X = 0.30;
+        const DRIVE_ROTATION_Y = -Math.PI / 2;
+        const GEAR_MESH_FACTOR = 0.92;
+        const GEAR_LARGE_TEETH = 48;
+        const GEAR_SMALL_TEETH = 16;
+        const GEAR_STAGE_RATIO = GEAR_LARGE_TEETH / GEAR_SMALL_TEETH;
+        const GEAR_TRAIN_RATIO = Math.pow(GEAR_STAGE_RATIO, 3);
+        const GEAR_LARGE_RADIUS = 0.42;
+        const GEAR_SMALL_RADIUS = GEAR_LARGE_RADIUS / GEAR_STAGE_RATIO;
+        const GEAR_CENTER_DISTANCE = (
+            GEAR_LARGE_RADIUS + GEAR_SMALL_RADIUS
+        ) * GEAR_MESH_FACTOR;
+        const GEAR_SHAFT_X = [
+            -1.25,
+            -1.25 + GEAR_CENTER_DISTANCE,
+            -1.25 + 2 * GEAR_CENTER_DISTANCE,
+            -1.25 + 3 * GEAR_CENTER_DISTANCE
+        ];
+        const GEAR_STAGE_Z = [0.05, 0.23, 0.41];
+        const TENSIONER_POST_HEIGHT = 1.65;
+        const TENSIONER_POST = {
+            x: GEAR_SHAFT_X[0] - 0.70,
+            y: MECH_DIM.baseTopY + TENSIONER_POST_HEIGHT / 2,
+            z: GEAR_STAGE_Z[0] + 0.45
+        };
+        const TENSIONER_ROPE_ATTACH_Y = MECH_DIM.baseTopY + 0.60;
+        const TENSIONER_ANCHOR = {
+            x: TENSIONER_POST.x,
+            y: TENSIONER_ROPE_ATTACH_Y,
+            z: TENSIONER_POST.z - 0.20
+        };
+        const GEAR_THICKNESS = 0.085;
+        const GEAR_LAYOUT = [
+            { shaft: 0, x: GEAR_SHAFT_X[0], y: MECH_DIM.shaftY, z: GEAR_STAGE_Z[0], radius: GEAR_LARGE_RADIUS, teeth: GEAR_LARGE_TEETH },
+            { shaft: 1, x: GEAR_SHAFT_X[1], y: MECH_DIM.shaftY, z: GEAR_STAGE_Z[0], radius: GEAR_SMALL_RADIUS, teeth: GEAR_SMALL_TEETH },
+            { shaft: 1, x: GEAR_SHAFT_X[1], y: MECH_DIM.shaftY, z: GEAR_STAGE_Z[1], radius: GEAR_LARGE_RADIUS, teeth: GEAR_LARGE_TEETH },
+            { shaft: 2, x: GEAR_SHAFT_X[2], y: MECH_DIM.shaftY, z: GEAR_STAGE_Z[1], radius: GEAR_SMALL_RADIUS, teeth: GEAR_SMALL_TEETH },
+            { shaft: 2, x: GEAR_SHAFT_X[2], y: MECH_DIM.shaftY, z: GEAR_STAGE_Z[2], radius: GEAR_LARGE_RADIUS, teeth: GEAR_LARGE_TEETH },
+            { shaft: 3, x: GEAR_SHAFT_X[3], y: MECH_DIM.shaftY, z: GEAR_STAGE_Z[2], radius: GEAR_SMALL_RADIUS, teeth: GEAR_SMALL_TEETH }
+        ];
+        const GEAR_SHAFTS = GEAR_SHAFT_X.map(x => ({
+            x,
+            y: MECH_DIM.shaftY
+        }));
+        const GEAR_SHAFT_RADIUS = 0.025;
+        const GEAR_BEARING_DEPTH = 0.08;
+        const GEAR_SHAFT_BACK_Z = GEAR_STAGE_Z[0] - 0.42;
+        const GEAR_SHAFT_FRONT_BEARING_CENTER_Z = (
+            GEAR_STAGE_Z[2] + GEAR_THICKNESS / 2 + 0.10
+        );
+        const GEAR_SHAFT_END_Z = (
+            GEAR_SHAFT_FRONT_BEARING_CENTER_Z + GEAR_BEARING_DEPTH / 2
+        );
+        const GEAR_SHAFT_LENGTH = GEAR_SHAFT_END_Z - GEAR_SHAFT_BACK_Z;
+        const GEAR_SUPPORT_POST_RADIUS = 0.065;
+        const GEAR_BEARING_OUTER_RADIUS = GEAR_SUPPORT_POST_RADIUS + 0.01;
+        const GEAR_SUPPORT_HEIGHT = (
+            GEAR_LAYOUT[0].y - MECH_DIM.baseTopY - GEAR_SHAFT_RADIUS - 0.012
+        );
+        const MOTOR_BODY_RADIUS = 0.26;
+        const MOTOR_BODY_LENGTH = 0.72;
+        const MOTOR_COUPLING_GAP = 0.10;
+        const DRIVE_SPOOL_RADIUS = 0.22;
+        const RED_PULLEY_RADIUS = 0.36;
+        const DRIVE_SPOOL_CENTER = {
+            x: GEAR_SHAFT_X[0],
+            y: GEAR_LAYOUT[0].y,
+            z: GEAR_STAGE_Z[0] + 0.26
+        };
+        const CIRCUIT_LAYOUT = {
+            diode: { x: 1.15, y: 0.25, z: 2.85 },
+            capacitor: { x: 0.25, y: 0.38, z: 2.85 },
+            switch: { x: -0.60, y: 0.24, z: 2.85 },
+            led: { x: -1.55, y: 0.18, z: 2.85 }
+        };
+        const MOTOR_BODY_CENTER = {
+            x: GEAR_SHAFT_X[3],
+            y: MECH_DIM.shaftY,
+            z: GEAR_SHAFT_END_Z + MOTOR_COUPLING_GAP + MOTOR_BODY_LENGTH / 2
+        };
+        const MOTOR_COUPLING_CENTER = {
+            x: MOTOR_BODY_CENTER.x,
+            y: MOTOR_BODY_CENTER.y,
+            z: GEAR_SHAFT_END_Z + MOTOR_COUPLING_GAP / 2
+        };
+        const MOTOR_TERMINAL_OFFSET_X = MOTOR_BODY_LENGTH / 2;
+        const GEAR_LAYOUT_CENTER_X = (
+            GEAR_SHAFT_X[0] + GEAR_SHAFT_X[GEAR_SHAFT_X.length - 1]
+        ) / 2;
+        const RED_PULLEY_CENTER = { x: 0, y: MID_Y, z: -0.3 };
+
+        const model3D = {
+            root: null,
+            driveAssembly: null,
+            pulleyAssembly: null,
+            topAssembly: null,
+            pedalHitMeshes: [],
+            springs: [],
+            redPulley: null,
+            lowerShaftPulley: null,
+            inputClutch: null,
+            cordUpper: null,
+            cordMid: null,
+            cordAnchor: null,
+            tensionerGroup: null,
+            tensionerPipe: null,
+            gears: [],
+            motorShaft: null,
+            switchCap: null,
+            ledBulbShapes: null,
+            ledDomeMat: null,
+            ledPointLight: null,
+            raycaster: null,
+            mouse: null,
+            isHoveringPedal: false,
+            camTween: null
+        };
+
+        function applyBulbAppearance() {
+            const appearance = BULB_COLORS[state.bulbColor] || BULB_COLORS.red;
+            if (model3D.ledDomeMat) {
+                model3D.ledDomeMat.color.setHex(appearance.color);
+                model3D.ledDomeMat.emissive.setHex(appearance.emissive);
+            }
+            if (model3D.ledPointLight) {
+                model3D.ledPointLight.color.setHex(appearance.emissive);
+            }
+            if (model3D.ledBulbShapes) {
+                model3D.ledBulbShapes.round.visible = state.bulbShape === 'round';
+                model3D.ledBulbShapes.heart.visible = state.bulbShape === 'heart';
+            }
+        }
+
+        function driveAssemblyWorldPoint(x, y, z) {
+            const point = new THREE.Vector3(
+                x - DRIVE_PIVOT.x,
+                y - DRIVE_PIVOT.y,
+                z - DRIVE_PIVOT.z
+            );
+            return model3D.driveAssembly.localToWorld(point);
+        }
+
+        function driveAssemblyLocalPosition(x, y, z) {
+            const point = new THREE.Vector3(
+                x - DRIVE_PIVOT.x - DRIVE_OFFSET_X,
+                y - DRIVE_PIVOT.y,
+                z - DRIVE_PIVOT.z
+            );
+            point.applyAxisAngle(new THREE.Vector3(0, 1, 0), -DRIVE_ROTATION_Y);
+            return point.add(DRIVE_PIVOT);
+        }
+
+        function pulleyAssemblyWorldPoint(x, y, z) {
+            const point = new THREE.Vector3(
+                x - RED_PULLEY_CENTER.x,
+                y - RED_PULLEY_CENTER.y,
+                z - RED_PULLEY_CENTER.z
+            );
+            return model3D.pulleyAssembly.localToWorld(point);
+        }
+
+        function set3DStatus(mode, title, desc) {
+            // mode: 'loading' | 'ready' | 'error'
+            if (mode === 'ready') {
+                is3DReady = true;
+                sceneStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                sceneStatusOverlay.classList.add('opacity-0', 'pointer-events-none');
+                btnRetry3D.classList.add('hidden');
+            } else if (mode === 'loading') {
+                is3DReady = false;
+                sceneStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                sceneStatusOverlay.classList.remove('opacity-0', 'pointer-events-none');
+                sceneSpinner.classList.remove('hidden');
+                sceneStatusTitle.textContent = title || 'กำลังเริ่มต้นโมเดล 3D...';
+                sceneStatusTitle.className = 'text-sm font-semibold text-sky-300';
+                sceneStatusDesc.textContent = desc || 'กำลังเตรียมระบบ Three.js และชิ้นส่วนกลไกต้นแบบ';
+                btnRetry3D.classList.add('hidden');
+            } else {
+                is3DReady = false;
+                sceneStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                sceneStatusOverlay.classList.remove('opacity-0', 'pointer-events-none');
+                sceneSpinner.classList.add('hidden');
+                sceneStatusTitle.textContent = title || 'ไม่สามารถแสดงผลโมเดล 3D ได้';
+                sceneStatusTitle.className = 'text-sm font-semibold text-rose-400';
+                sceneStatusDesc.textContent = desc || 'เบราว์เซอร์อาจไม่รองรับ WebGL หรือการโหลด Three.js ขัดข้อง (วงจรและกราฟด้านล่างยังทำงานได้ปกติ)';
+                btnRetry3D.classList.remove('hidden');
+            }
+        }
+
+        function hasWebGLSupport() {
+            try {
+                const testCanvas = document.createElement('canvas');
+                return !!(
+                    window.WebGLRenderingContext &&
+                    (testCanvas.getContext('webgl2') || testCanvas.getContext('webgl') || testCanvas.getContext('experimental-webgl'))
+                );
+            } catch (err) {
+                return false;
+            }
+        }
+
+        function createHelicalSpring(radius, tubeRadius, turns, height, material) {
+            class HelixCurve extends THREE.Curve {
+                getPoint(t) {
+                    const angle = t * Math.PI * 2 * turns;
+                    const x = Math.cos(angle) * radius;
+                    const z = Math.sin(angle) * radius;
+                    const y = t * height;
+                    return new THREE.Vector3(x, y, z);
+                }
+            }
+            const curve = new HelixCurve();
+            const geom = new THREE.TubeGeometry(curve, turns * 18, tubeRadius, 8, false);
+            return new THREE.Mesh(geom, material);
+        }
+
+        function create3DGear(outerRadius, teeth, thickness, material, hubMat) {
+            const group = new THREE.Group();
+            const shape = new THREE.Shape();
+            const rootRadius = outerRadius * 0.84;
+            const holeRadius = outerRadius * 0.22;
+
+            for (let i = 0; i < teeth; i++) {
+                const a0 = (i / teeth) * Math.PI * 2;
+                const a1 = ((i + 0.25) / teeth) * Math.PI * 2;
+                const a2 = ((i + 0.50) / teeth) * Math.PI * 2;
+                const a3 = ((i + 0.75) / teeth) * Math.PI * 2;
+
+                if (i === 0) shape.moveTo(Math.cos(a0) * rootRadius, Math.sin(a0) * rootRadius);
+                else shape.lineTo(Math.cos(a0) * rootRadius, Math.sin(a0) * rootRadius);
+
+                shape.lineTo(Math.cos(a1) * outerRadius, Math.sin(a1) * outerRadius);
+                shape.lineTo(Math.cos(a2) * outerRadius, Math.sin(a2) * outerRadius);
+                shape.lineTo(Math.cos(a3) * rootRadius, Math.sin(a3) * rootRadius);
+            }
+            shape.closePath();
+
+            const holePath = new THREE.Path();
+            holePath.absarc(0, 0, holeRadius, 0, Math.PI * 2, true);
+            shape.holes.push(holePath);
+
+            const extrudeSettings = {
+                depth: thickness,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: 0.015,
+                bevelThickness: 0.015
+            };
+            const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+            geom.center();
+            const gearMesh = new THREE.Mesh(geom, material);
+            gearMesh.castShadow = true;
+            gearMesh.receiveShadow = true;
+            group.add(gearMesh);
+
+            const hubGeom = new THREE.CylinderGeometry(holeRadius * 1.15, holeRadius * 1.15, thickness * 1.6, 16);
+            hubGeom.rotateX(Math.PI / 2);
+            const hubMesh = new THREE.Mesh(hubGeom, hubMat);
+            group.add(hubMesh);
+
+            return group;
+        }
+
+        function createFootstepPadTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            ctx.clearRect(0, 0, 512, 512);
+
+            // Blue footstep pad surface
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.24)';
+            ctx.beginPath();
+            ctx.roundRect(24, 24, 464, 464, 36);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.roundRect(24, 24, 464, 464, 36);
+            ctx.stroke();
+
+            // Subtle grip lines
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
+            ctx.lineWidth = 2;
+            for (let y = 70; y < 420; y += 34) {
+                ctx.beginPath();
+                ctx.moveTo(64, y);
+                ctx.lineTo(448, y);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.95)';
+            ctx.font = 'bold 21px "Noto Sans Thai", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('คลิก/กดค้างเพื่อเหยียบแป้น', 256, 452);
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function init3DScene() {
+            set3DStatus('loading', 'กำลังเริ่มต้นโมเดล 3D...', 'กำลังตรวจสอบ WebGL และสร้างชิ้นส่วนกลไกต้นแบบ');
+
+            if (typeof THREE === 'undefined') {
+                set3DStatus('error', 'ไม่พบไลบรารี Three.js', 'ไม่สามารถโหลด Three.js ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วกดลองใหม่');
+                return;
+            }
+            if (!hasWebGLSupport()) {
+                set3DStatus('error', 'อุปกรณ์ไม่รองรับ WebGL', 'ไม่สามารถสร้างบริบท WebGL สำหรับแสดงผล 3D ได้ แต่คุณยังทดลองกดเหยียบ ดูวงจร และกราฟแรงดันได้ครบถ้วน');
+                return;
+            }
+
+            try {
+                scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x070b14, 0.03);
+
+                const w = Math.max(10, mechCanvas.parentElement.clientWidth || 640);
+                const h = Math.max(10, mechCanvas.parentElement.clientHeight || 430);
+                camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+                camera.position.set(6.8, 5.6, 8.2);
+
+                renderer = new THREE.WebGLRenderer({ canvas: mechCanvas, antialias: true, alpha: true });
+                renderer.setSize(w, h, false);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.15;
+
+                // Handle WebGL context loss gracefully
+                mechCanvas.addEventListener('webglcontextlost', (e) => {
+                    e.preventDefault();
+                    set3DStatus('error', 'บริบท WebGL ถูกตัดการเชื่อมต่อ', 'กราฟิก 3D หยุดชั่วคราว กดปุ่มด้านล่างเพื่อกู้คืนโมเดล 3D');
+                }, false);
+
+                mechCanvas.addEventListener('webglcontextrestored', () => {
+                    init3DScene();
+                }, false);
+
+                if (typeof THREE.OrbitControls === 'function') {
+                    controls = new THREE.OrbitControls(camera, renderer.domElement);
+                    controls.enableDamping = true;
+                    controls.dampingFactor = 0.07;
+                    controls.target.set(0, 2.3, 0.3);
+                    controls.minDistance = 4.0;
+                    controls.maxDistance = 17;
+                    controls.maxPolarAngle = Math.PI * 0.49;
+                }
+
+                model3D.raycaster = new THREE.Raycaster();
+                model3D.mouse = new THREE.Vector2();
+                model3D.springs = [];
+                model3D.gears = [];
+                model3D.pedalHitMeshes = [];
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.68);
+                scene.add(ambientLight);
+
+                const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+                keyLight.position.set(7, 13, 8);
+                keyLight.castShadow = true;
+                keyLight.shadow.mapSize.width = 1024;
+                keyLight.shadow.mapSize.height = 1024;
+                const d = 7;
+                keyLight.shadow.camera.left = -d;
+                keyLight.shadow.camera.right = d;
+                keyLight.shadow.camera.top = d;
+                keyLight.shadow.camera.bottom = -d;
+                scene.add(keyLight);
+
+                const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+                rimLight.position.set(-8, 6, -7);
+                scene.add(rimLight);
+
+                // Workbench floor & grid
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(40, 40),
+                    new THREE.MeshStandardMaterial({ color: 0x090f1d, roughness: 0.75, metalness: 0.25 })
+                );
+                floor.rotation.x = -Math.PI / 2;
+                floor.receiveShadow = true;
+                scene.add(floor);
+
+                const gridHelper = new THREE.GridHelper(24, 24, 0x1e3a5f, 0x0f1c30);
+                gridHelper.position.y = 0.005;
+                scene.add(gridHelper);
+
+                // Root Assembly
+                model3D.root = new THREE.Group();
+                scene.add(model3D.root);
+
+                // Materials
+                const acrylicMat = new THREE.MeshPhysicalMaterial({
+                    color: 0xdff4ff,
+                    transparent: true,
+                    opacity: 0.42,
+                    roughness: 0.12,
+                    metalness: 0.05,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.08,
+                    depthWrite: false
+                });
+                const acrylicEdgeMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.58 });
+                const pvcMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.05 });
+                const springSteelMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.22, metalness: 0.88 });
+                const whiteGearMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.08 });
+                const metalAxleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.85 });
+                const motorCasingMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.32, metalness: 0.82 });
+                const redCordMat = new THREE.MeshStandardMaterial({
+                    color: 0xf43f5e,
+                    roughness: 0.42,
+                    emissive: 0x4c0519,
+                    emissiveIntensity: 0.32
+                });
+
+                function addAcrylicEdges(mesh, wBox, hBox, dBox) {
+                    const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(wBox, hBox, dBox));
+                    mesh.add(new THREE.LineSegments(edges, acrylicEdgeMat));
+                }
+
+                // 1. CLEAR ACRYLIC BASE PLATE + FRONT CIRCUIT DECK
+                const baseMain = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.16, 4.4), acrylicMat);
+                baseMain.position.set(0, 0.08, -0.3);
+                baseMain.receiveShadow = true;
+                addAcrylicEdges(baseMain, 4.8, 0.16, 4.4);
+                model3D.root.add(baseMain);
+
+                const baseCircuitDeck = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.16, 1.6), acrylicMat);
+                baseCircuitDeck.position.set(-0.15, 0.08, 2.65);
+                baseCircuitDeck.receiveShadow = true;
+                addAcrylicEdges(baseCircuitDeck, 3.35, 0.16, 1.6);
+                model3D.root.add(baseCircuitDeck);
+
+                const pillarCoords = [
+                    [-MECH_DIM.px, MECH_DIM.pzFront],
+                    [ MECH_DIM.px, MECH_DIM.pzFront],
+                    [-MECH_DIM.px, MECH_DIM.pzBack],
+                    [ MECH_DIM.px, MECH_DIM.pzBack]
+                ];
+
+                // 2. FOUR CORNER VERTICAL PVC POSTS (Lower Base -> Middle Plate)
+                pillarCoords.forEach(([x, z]) => {
+                    const col = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.22, 0.22, MECH_DIM.lowerPillarH, 24),
+                        pvcMat
+                    );
+                    col.position.set(x, MECH_DIM.baseTopY + MECH_DIM.lowerPillarH / 2, z);
+                    col.castShadow = true;
+                    col.receiveShadow = true;
+                    model3D.root.add(col);
+                });
+
+                // 2B. UPRIGHT FRONT-LEFT ROPE POST
+                model3D.tensionerGroup = new THREE.Group();
+                model3D.tensionerGroup.position.set(
+                    TENSIONER_POST.x,
+                    TENSIONER_POST.y,
+                    TENSIONER_POST.z
+                );
+                model3D.root.add(model3D.tensionerGroup);
+
+                const tensionPipeMesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(
+                        0.20,
+                        0.20,
+                        TENSIONER_POST_HEIGHT,
+                        24
+                    ),
+                    pvcMat
+                );
+                tensionPipeMesh.castShadow = true;
+                tensionPipeMesh.receiveShadow = true;
+                model3D.tensionerPipe = tensionPipeMesh;
+                model3D.tensionerGroup.add(tensionPipeMesh);
+
+                const pipeBore = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.155, 0.155, 0.04, 20),
+                    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+                );
+                pipeBore.position.y = TENSIONER_POST_HEIGHT / 2;
+                model3D.tensionerGroup.add(pipeBore);
+
+                const tieHeight = TENSIONER_ROPE_ATTACH_Y - TENSIONER_POST.y;
+                const tieLoops = [tieHeight - 0.035, tieHeight + 0.035];
+                tieLoops.forEach(tieY => {
+                    const loop = new THREE.Mesh(
+                        new THREE.TorusGeometry(0.22, 0.018, 8, 28),
+                        redCordMat
+                    );
+                    loop.rotation.x = Math.PI / 2;
+                    loop.position.y = tieY;
+                    model3D.tensionerGroup.add(loop);
+                });
+
+                // 3. CLEAR ACRYLIC MIDDLE PLATE WITH CENTER CUTOUT
+                const midFrameGroup = new THREE.Group();
+                midFrameGroup.position.set(0, MID_Y, -0.3);
+                model3D.root.add(midFrameGroup);
+
+                const stripFront = new THREE.Mesh(new THREE.BoxGeometry(4.9, MECH_DIM.midFrameThickness, 1.35), acrylicMat);
+                stripFront.position.set(0, 0, 1.55);
+                addAcrylicEdges(stripFront, 4.9, MECH_DIM.midFrameThickness, 1.35);
+
+                const stripBack = new THREE.Mesh(new THREE.BoxGeometry(4.9, MECH_DIM.midFrameThickness, 1.35), acrylicMat);
+                stripBack.position.set(0, 0, -1.55);
+                addAcrylicEdges(stripBack, 4.9, MECH_DIM.midFrameThickness, 1.35);
+
+                const stripLeft = new THREE.Mesh(new THREE.BoxGeometry(1.45, MECH_DIM.midFrameThickness, 1.75), acrylicMat);
+                stripLeft.position.set(-1.725, 0, 0);
+                addAcrylicEdges(stripLeft, 1.45, MECH_DIM.midFrameThickness, 1.75);
+
+                const stripRight = new THREE.Mesh(new THREE.BoxGeometry(1.45, MECH_DIM.midFrameThickness, 1.75), acrylicMat);
+                stripRight.position.set(1.725, 0, 0);
+                addAcrylicEdges(stripRight, 1.45, MECH_DIM.midFrameThickness, 1.75);
+
+                midFrameGroup.add(stripFront, stripBack, stripLeft, stripRight);
+
+                // 4. RED PULLEY WHEEL, TURNED TO MATCH THE DRIVE ASSEMBLY
+                model3D.pulleyAssembly = new THREE.Group();
+                model3D.pulleyAssembly.position.set(
+                    RED_PULLEY_CENTER.x,
+                    RED_PULLEY_CENTER.y,
+                    RED_PULLEY_CENTER.z
+                );
+                model3D.pulleyAssembly.rotation.y = -Math.PI / 2;
+                model3D.root.add(model3D.pulleyAssembly);
+
+                const pulleyAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.9, 12), metalAxleMat);
+                pulleyAxle.rotation.z = Math.PI / 2;
+                model3D.pulleyAssembly.add(pulleyAxle);
+
+                const redPulleyMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.1 });
+                const pulleyGroup = new THREE.Group();
+                const flange1 = new THREE.Mesh(
+                    new THREE.CylinderGeometry(RED_PULLEY_RADIUS, RED_PULLEY_RADIUS, 0.05, 28),
+                    redPulleyMat
+                );
+                flange1.rotation.z = Math.PI / 2;
+                flange1.position.x = -0.09;
+                const flange2 = new THREE.Mesh(
+                    new THREE.CylinderGeometry(RED_PULLEY_RADIUS, RED_PULLEY_RADIUS, 0.05, 28),
+                    redPulleyMat
+                );
+                flange2.rotation.z = Math.PI / 2;
+                flange2.position.x = 0.09;
+                const hubCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 24), redPulleyMat);
+                hubCore.rotation.z = Math.PI / 2;
+                pulleyGroup.add(flange1, flange2, hubCore);
+                model3D.redPulley = pulleyGroup;
+                model3D.pulleyAssembly.add(pulleyGroup);
+
+                // 5. CLEAR ACRYLIC TOP FOOTSTEP PLATE WITH BLUE FOOTSTEP PAD + 4 CORNER UPPER POSTS
+                model3D.topAssembly = new THREE.Group();
+                model3D.topAssembly.position.set(0, MECH_DIM.topRestY, -0.3);
+                model3D.root.add(model3D.topAssembly);
+
+                const topPlate = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.18, 4.5), acrylicMat);
+                topPlate.castShadow = true;
+                topPlate.receiveShadow = true;
+                addAcrylicEdges(topPlate, 5.0, 0.18, 4.5);
+                model3D.topAssembly.add(topPlate);
+                model3D.pedalHitMeshes.push(topPlate);
+
+                // Blue footstep pad on top of the clear acrylic plate
+                const padTex = createFootstepPadTexture();
+                const bluePad = new THREE.Mesh(
+                    new THREE.PlaneGeometry(3.4, 3.1),
+                    new THREE.MeshPhysicalMaterial({
+                        map: padTex,
+                        transparent: true,
+                        roughness: 0.25,
+                        clearcoat: 0.7,
+                        depthWrite: false
+                    })
+                );
+                bluePad.rotation.x = -Math.PI / 2;
+                bluePad.position.set(0, 0.096, 0);
+                model3D.topAssembly.add(bluePad);
+                model3D.pedalHitMeshes.push(bluePad);
+
+                // 4 Corner Vertical Upper PVC Posts attached under Top Plate
+                const upperTubeH = 2.45;
+                pillarCoords.forEach(([x, z]) => {
+                    const relZ = z + 0.3;
+                    const upperCol = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, upperTubeH, 24), pvcMat);
+                    upperCol.position.set(x, -upperTubeH / 2 - 0.05, relZ);
+                    upperCol.castShadow = true;
+                    model3D.topAssembly.add(upperCol);
+                });
+
+                // 6. 4 CORNER HELICAL METAL SPRINGS
+                const springRestHeight = MECH_DIM.topRestY - (MID_Y + MECH_DIM.midFrameThickness / 2) - 0.09;
+                pillarCoords.forEach(([x, z]) => {
+                    const spring = createHelicalSpring(0.29, 0.032, 8.5, springRestHeight, springSteelMat);
+                    spring.position.set(x, MID_Y + MECH_DIM.midFrameThickness / 2, z);
+                    spring.castShadow = true;
+                    model3D.springs.push({ mesh: spring, restHeight: springRestHeight });
+                    model3D.root.add(spring);
+                });
+
+                // 7. THREE-STAGE COMPOUND GEARBOX WITH FOUR SUPPORTED SHAFTS
+                const orangeCollarMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.32, metalness: 0.1 });
+
+                model3D.driveAssembly = new THREE.Group();
+                model3D.driveAssembly.position.set(
+                    DRIVE_PIVOT.x + DRIVE_OFFSET_X,
+                    DRIVE_PIVOT.y,
+                    DRIVE_PIVOT.z
+                );
+                // Rotate the complete drivetrain 90 degrees without breaking its alignment.
+                model3D.driveAssembly.rotation.y = DRIVE_ROTATION_Y;
+                const driveAssemblyParts = new THREE.Group();
+                driveAssemblyParts.position.set(
+                    -DRIVE_PIVOT.x,
+                    -DRIVE_PIVOT.y,
+                    -DRIVE_PIVOT.z
+                );
+                model3D.driveAssembly.add(driveAssemblyParts);
+                model3D.root.add(model3D.driveAssembly);
+
+                function createPvcBearingPost(x, z, height) {
+                    const postGroup = new THREE.Group();
+                    postGroup.position.copy(
+                        driveAssemblyLocalPosition(x, MECH_DIM.baseTopY, z)
+                    );
+                    const wall = new THREE.Mesh(
+                        new THREE.CylinderGeometry(
+                            GEAR_SUPPORT_POST_RADIUS,
+                            GEAR_SUPPORT_POST_RADIUS,
+                            height,
+                            22
+                        ),
+                        pvcMat
+                    );
+                    wall.position.y = height / 2;
+                    wall.castShadow = true;
+                    wall.receiveShadow = true;
+                    postGroup.add(wall);
+                    driveAssemblyParts.add(postGroup);
+                    return postGroup;
+                }
+
+                // Each shaft is supported independently; compound gears share their shaft.
+                GEAR_SHAFTS.forEach(shaft => {
+                    [
+                        {
+                            postZ: GEAR_SHAFT_BACK_Z,
+                            bearingZ: GEAR_SHAFT_BACK_Z + GEAR_BEARING_DEPTH / 2
+                        },
+                        {
+                            postZ: GEAR_SHAFT_FRONT_BEARING_CENTER_Z,
+                            bearingZ: GEAR_SHAFT_FRONT_BEARING_CENTER_Z
+                        }
+                    ].forEach(support => {
+                        createPvcBearingPost(
+                            shaft.x,
+                            support.postZ,
+                            GEAR_SUPPORT_HEIGHT
+                        );
+
+                        const bearingShape = new THREE.Shape();
+                        bearingShape.absarc(
+                            0,
+                            0,
+                            GEAR_BEARING_OUTER_RADIUS,
+                            0,
+                            Math.PI * 2,
+                            false
+                        );
+                        const bearingHole = new THREE.Path();
+                        bearingHole.absarc(
+                            0,
+                            0,
+                            GEAR_SHAFT_RADIUS + 0.015,
+                            0,
+                            Math.PI * 2,
+                            true
+                        );
+                        bearingShape.holes.push(bearingHole);
+                        const bearing = new THREE.Mesh(
+                            new THREE.ExtrudeGeometry(bearingShape, {
+                                depth: GEAR_BEARING_DEPTH,
+                                bevelEnabled: false
+                            }),
+                            pvcMat
+                        );
+                        bearing.geometry.center();
+                        bearing.geometry.rotateY(Math.PI / 2);
+                        bearing.position.copy(
+                            driveAssemblyLocalPosition(
+                                shaft.x,
+                                shaft.y,
+                                support.bearingZ
+                            )
+                        );
+                        driveAssemblyParts.add(bearing);
+                    });
+
+                    const axle = new THREE.Mesh(
+                        new THREE.CylinderGeometry(
+                            GEAR_SHAFT_RADIUS,
+                            GEAR_SHAFT_RADIUS,
+                            GEAR_SHAFT_LENGTH,
+                            16
+                        ),
+                        metalAxleMat
+                    );
+                    axle.rotation.z = Math.PI / 2;
+                    axle.position.copy(
+                        driveAssemblyLocalPosition(
+                            shaft.x,
+                            shaft.y,
+                            (GEAR_SHAFT_BACK_Z + GEAR_SHAFT_END_Z) / 2
+                        )
+                    );
+                    axle.castShadow = true;
+                    driveAssemblyParts.add(axle);
+                });
+
+                // Lower spool shares the first gear's supported axle.
+                const spoolGroup = new THREE.Group();
+                spoolGroup.position.copy(
+                    driveAssemblyLocalPosition(
+                        DRIVE_SPOOL_CENTER.x,
+                        DRIVE_SPOOL_CENTER.y,
+                        DRIVE_SPOOL_CENTER.z
+                    )
+                );
+                const spoolHub = new THREE.Mesh(
+                    new THREE.CylinderGeometry(DRIVE_SPOOL_RADIUS, DRIVE_SPOOL_RADIUS, 0.24, 24),
+                    whiteGearMat
+                );
+                spoolHub.rotation.z = Math.PI / 2;
+                const spoolFlange1 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24), whiteGearMat);
+                spoolFlange1.rotation.z = Math.PI / 2;
+                spoolFlange1.position.x = -0.12;
+                const spoolFlange2 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24), whiteGearMat);
+                spoolFlange2.rotation.z = Math.PI / 2;
+                spoolFlange2.position.x = 0.12;
+                spoolGroup.add(spoolHub, spoolFlange1, spoolFlange2);
+                model3D.lowerShaftPulley = spoolGroup;
+                driveAssemblyParts.add(spoolGroup);
+
+                const inputClutch = new THREE.Group();
+                inputClutch.position.copy(
+                    driveAssemblyLocalPosition(
+                        GEAR_SHAFT_X[0],
+                        MECH_DIM.shaftY,
+                        DRIVE_SPOOL_CENTER.z - 0.17
+                    )
+                );
+                const clutchShape = new THREE.Shape();
+                clutchShape.absarc(0, 0, 0.085, 0, Math.PI * 2, false);
+                const clutchBore = new THREE.Path();
+                clutchBore.absarc(0, 0, GEAR_SHAFT_RADIUS + 0.01, 0, Math.PI * 2, true);
+                clutchShape.holes.push(clutchBore);
+                const clutchGeometry = new THREE.ExtrudeGeometry(clutchShape, {
+                    depth: 0.08,
+                    bevelEnabled: false
+                });
+                clutchGeometry.center();
+                clutchGeometry.rotateY(Math.PI / 2);
+                inputClutch.add(new THREE.Mesh(clutchGeometry, orangeCollarMat));
+                model3D.inputClutch = inputClutch;
+                driveAssemblyParts.add(inputClutch);
+
+                GEAR_LAYOUT.forEach(cfg => {
+                    const g = create3DGear(
+                        cfg.radius,
+                        cfg.teeth,
+                        GEAR_THICKNESS,
+                        whiteGearMat,
+                        metalAxleMat
+                    );
+                    g.position.copy(driveAssemblyLocalPosition(cfg.x, cfg.y, cfg.z));
+                    g.rotation.y = Math.PI / 2;
+                    model3D.gears.push(g);
+                    driveAssemblyParts.add(g);
+                });
+
+                // 8. RED STRING PATH (Under Top Plate -> Pulley -> Lower Shaft Spool -> Upright Rope Post)
+                model3D.cordUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 8), redCordMat);
+                model3D.root.add(model3D.cordUpper);
+
+                model3D.cordMid = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 8), redCordMat);
+                model3D.root.add(model3D.cordMid);
+
+                model3D.cordAnchor = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1, 8), redCordMat);
+                model3D.root.add(model3D.cordAnchor);
+
+                // 9. DC GENERATOR COUPLED DIRECTLY TO THE FINAL GEAR SHAFT
+                const motorGroup = new THREE.Group();
+                const motorGroupPosition = driveAssemblyLocalPosition(
+                    MOTOR_BODY_CENTER.x,
+                    MOTOR_BODY_CENTER.y,
+                    MOTOR_BODY_CENTER.z
+                );
+                motorGroup.position.copy(motorGroupPosition);
+                driveAssemblyParts.add(motorGroup);
+
+                const motorBody = new THREE.Mesh(
+                    new THREE.CylinderGeometry(
+                        MOTOR_BODY_RADIUS,
+                        MOTOR_BODY_RADIUS,
+                        MOTOR_BODY_LENGTH,
+                        32
+                    ),
+                    motorCasingMat
+                );
+                motorBody.rotation.z = Math.PI / 2;
+                motorBody.castShadow = true;
+                motorGroup.add(motorBody);
+
+                const motorEndCapMat = new THREE.MeshStandardMaterial({
+                    color: 0x334155,
+                    roughness: 0.5
+                });
+                [-1, 1].forEach(side => {
+                    const endCap = new THREE.Mesh(
+                        new THREE.CylinderGeometry(
+                            MOTOR_BODY_RADIUS - 0.025,
+                            MOTOR_BODY_RADIUS - 0.025,
+                            0.06,
+                            24
+                        ),
+                        motorEndCapMat
+                    );
+                    endCap.rotation.z = Math.PI / 2;
+                    endCap.position.x = side * MOTOR_BODY_LENGTH / 2;
+                    motorGroup.add(endCap);
+                });
+
+                const motorTerminalRedMat = new THREE.MeshStandardMaterial({
+                    color: 0xef4444,
+                    metalness: 0.25,
+                    roughness: 0.35
+                });
+                const motorTerminalBlackMat = new THREE.MeshStandardMaterial({
+                    color: 0x1e293b,
+                    metalness: 0.25,
+                    roughness: 0.35
+                });
+                const terminalRed = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.022, 0.022, 0.08, 12),
+                    motorTerminalRedMat
+                );
+                const terminalBlack = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.022, 0.022, 0.08, 12),
+                    motorTerminalBlackMat
+                );
+                terminalRed.position.set(MOTOR_TERMINAL_OFFSET_X, 0.12, 0.07);
+                terminalBlack.position.set(MOTOR_TERMINAL_OFFSET_X, 0.12, -0.07);
+                motorGroup.add(terminalRed, terminalBlack);
+
+                // Bolt the generator body to the base with two compact motor feet.
+                const motorMountMat = new THREE.MeshStandardMaterial({
+                    color: 0x64748b,
+                    metalness: 0.65,
+                    roughness: 0.38
+                });
+                const motorMountTopY = MOTOR_BODY_CENTER.y - MOTOR_BODY_RADIUS - 0.025;
+                [-0.20, 0.20].forEach(zOffset => {
+                    const mountZ = MOTOR_BODY_CENTER.z + zOffset;
+                    const mountHeight = motorMountTopY - MECH_DIM.baseTopY - 0.06;
+                    const foot = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.22, 0.06, 0.28),
+                        motorMountMat
+                    );
+                    foot.position.copy(
+                        driveAssemblyLocalPosition(
+                            MOTOR_BODY_CENTER.x,
+                            MECH_DIM.baseTopY + 0.03,
+                            mountZ
+                        )
+                    );
+                    const post = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.055, 0.055, mountHeight, 12),
+                        motorMountMat
+                    );
+                    post.position.copy(
+                        driveAssemblyLocalPosition(
+                            MOTOR_BODY_CENTER.x,
+                            MECH_DIM.baseTopY + 0.06 + mountHeight / 2,
+                            mountZ
+                        )
+                    );
+                    const saddle = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.18, 0.05, 0.20),
+                        motorMountMat
+                    );
+                    saddle.position.copy(
+                        driveAssemblyLocalPosition(
+                            MOTOR_BODY_CENTER.x,
+                            motorMountTopY,
+                            mountZ
+                        )
+                    );
+                    foot.castShadow = post.castShadow = saddle.castShadow = true;
+                    driveAssemblyParts.add(foot, post, saddle);
+                });
+
+                const motorShaft = new THREE.Group();
+                motorShaft.position.copy(
+                    driveAssemblyLocalPosition(
+                        MOTOR_COUPLING_CENTER.x,
+                        MOTOR_COUPLING_CENTER.y,
+                        MOTOR_COUPLING_CENTER.z
+                    )
+                );
+                const coupling = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.035, 0.035, MOTOR_COUPLING_GAP, 16),
+                    metalAxleMat
+                );
+                coupling.rotation.z = Math.PI / 2;
+                motorShaft.add(coupling);
+                model3D.motorShaft = motorShaft;
+                driveAssemblyParts.add(motorShaft);
+
+                // 10. CIRCUIT ON ACRYLIC BASE: MOTOR (+ / -) -> DIODE -> CAPACITOR -> 4-PIN SWITCH -> RED LED
+                const redWireMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+                const blackWireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
+                const circuitWireY = MECH_DIM.baseTopY + 0.035;
+                function addCircuitWire(points, material) {
+                    const curve = new THREE.CatmullRomCurve3(points);
+                    const wire = new THREE.Mesh(
+                        new THREE.TubeGeometry(curve, 32, 0.018, 8, false),
+                        material
+                    );
+                    wire.castShadow = true;
+                    model3D.root.add(wire);
+                }
+
+                // Diode
+                const diodeBody = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.065, 0.065, 0.24, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3 })
+                );
+                diodeBody.rotation.z = Math.PI / 2;
+                diodeBody.position.set(
+                    CIRCUIT_LAYOUT.diode.x,
+                    CIRCUIT_LAYOUT.diode.y,
+                    CIRCUIT_LAYOUT.diode.z
+                );
+                const diodeBand = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.068, 0.068, 0.05, 16),
+                    new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+                );
+                diodeBand.rotation.z = Math.PI / 2;
+                diodeBand.position.set(
+                    CIRCUIT_LAYOUT.diode.x - 0.07,
+                    CIRCUIT_LAYOUT.diode.y,
+                    CIRCUIT_LAYOUT.diode.z
+                );
+                const diodeAnodeLead = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8),
+                    metalAxleMat
+                );
+                const diodeCathodeLead = diodeAnodeLead.clone();
+                diodeAnodeLead.rotation.z = diodeCathodeLead.rotation.z = Math.PI / 2;
+                diodeAnodeLead.position.set(
+                    CIRCUIT_LAYOUT.diode.x + 0.18,
+                    CIRCUIT_LAYOUT.diode.y,
+                    CIRCUIT_LAYOUT.diode.z
+                );
+                diodeCathodeLead.position.set(
+                    CIRCUIT_LAYOUT.diode.x - 0.18,
+                    CIRCUIT_LAYOUT.diode.y,
+                    CIRCUIT_LAYOUT.diode.z
+                );
+                model3D.root.add(diodeBody, diodeBand, diodeAnodeLead, diodeCathodeLead);
+
+                // Black Electrolytic Capacitor with polarity stripe
+                const capGroup = new THREE.Group();
+                capGroup.position.set(
+                    CIRCUIT_LAYOUT.capacitor.x,
+                    CIRCUIT_LAYOUT.capacitor.y,
+                    CIRCUIT_LAYOUT.capacitor.z
+                );
+                const capCan = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.13, 0.13, 0.38, 20),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.3 })
+                );
+                const capStripe = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.133, 0.133, 0.36, 20, 1, true, 0, 0.7),
+                    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, side: THREE.DoubleSide })
+                );
+                const capPositiveLead = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8),
+                    metalAxleMat
+                );
+                const capNegativeLead = capPositiveLead.clone();
+                capPositiveLead.position.set(0, -0.25, -0.06);
+                capNegativeLead.position.set(0, -0.25, 0.06);
+                capGroup.add(
+                    capCan,
+                    capStripe,
+                    capPositiveLead,
+                    capNegativeLead
+                );
+                model3D.root.add(capGroup);
+
+                // 4-pin tactile push switch (4 metallic pins + black housing + plunger)
+                const switchGroup = new THREE.Group();
+                switchGroup.position.set(
+                    CIRCUIT_LAYOUT.switch.x,
+                    CIRCUIT_LAYOUT.switch.y,
+                    CIRCUIT_LAYOUT.switch.z
+                );
+                const switchBase = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.24, 0.12, 0.24),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+                );
+                switchGroup.add(switchBase);
+
+                const pinOffsets = [
+                    [-0.13, -0.02, -0.08],
+                    [-0.13, -0.02,  0.08],
+                    [ 0.13, -0.02, -0.08],
+                    [ 0.13, -0.02,  0.08]
+                ];
+                pinOffsets.forEach(([pxOff, pyOff, pzOff]) => {
+                    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 8), metalAxleMat);
+                    pin.rotation.z = Math.PI / 2;
+                    pin.position.set(pxOff, pyOff, pzOff);
+                    switchGroup.add(pin);
+                });
+
+                model3D.switchCap = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.065, 0.065, 0.10, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.3 })
+                );
+                model3D.switchCap.position.set(0, 0.09, 0);
+                switchGroup.add(model3D.switchCap);
+                model3D.root.add(switchGroup);
+
+                // Selectable bulb with a fixed base and replaceable lens shape.
+                const ledGroup = new THREE.Group();
+                ledGroup.position.set(
+                    CIRCUIT_LAYOUT.led.x,
+                    CIRCUIT_LAYOUT.led.y,
+                    CIRCUIT_LAYOUT.led.z
+                );
+                model3D.root.add(ledGroup);
+
+                const lead1 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 8), metalAxleMat);
+                lead1.position.set(0, 0.27, -0.05);
+                const lead2 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 8), metalAxleMat);
+                lead2.position.set(0, 0.27, 0.05);
+                ledGroup.add(lead1, lead2);
+
+                model3D.ledDomeMat = new THREE.MeshPhysicalMaterial({
+                    color: BULB_COLORS[state.bulbColor].color,
+                    emissive: BULB_COLORS[state.bulbColor].emissive,
+                    emissiveIntensity: 0.05,
+                    roughness: 0.15,
+                    transparent: true,
+                    opacity: 0.92,
+                    clearcoat: 1.0
+                });
+                const ledRim = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 20), model3D.ledDomeMat);
+                ledRim.position.y = 0.55;
+                const roundBulb = new THREE.Group();
+                const ledCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 20), model3D.ledDomeMat);
+                ledCylinder.position.y = 0.68;
+                const ledTopSphere = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), model3D.ledDomeMat);
+                ledTopSphere.position.y = 0.79;
+                roundBulb.add(ledCylinder, ledTopSphere);
+
+                const heartShape = new THREE.Shape();
+                heartShape.moveTo(0, -0.17);
+                heartShape.bezierCurveTo(-0.12, -0.05, -0.27, 0.09, -0.17, 0.23);
+                heartShape.bezierCurveTo(-0.09, 0.32, -0.02, 0.27, 0, 0.19);
+                heartShape.bezierCurveTo(0.02, 0.27, 0.09, 0.32, 0.17, 0.23);
+                heartShape.bezierCurveTo(0.27, 0.09, 0.12, -0.05, 0, -0.17);
+                const heartGeometry = new THREE.ExtrudeGeometry(heartShape, {
+                    depth: 0.08,
+                    bevelEnabled: true,
+                    bevelSegments: 2,
+                    bevelSize: 0.02,
+                    bevelThickness: 0.015
+                });
+                heartGeometry.center();
+                const heartBulb = new THREE.Mesh(heartGeometry, model3D.ledDomeMat);
+                heartBulb.position.y = 0.78;
+                ledGroup.add(ledRim, roundBulb, heartBulb);
+                model3D.ledBulbShapes = { round: roundBulb, heart: heartBulb };
+                applyBulbAppearance();
+
+                model3D.ledPointLight = new THREE.PointLight(0xff2a44, 0, 5.5);
+                model3D.ledPointLight.position.set(
+                    CIRCUIT_LAYOUT.led.x,
+                    1.05,
+                    CIRCUIT_LAYOUT.led.z
+                );
+                model3D.root.add(model3D.ledPointLight);
+                applyBulbAppearance();
+
+                model3D.root.updateMatrixWorld(true);
+                const motorPositive = terminalRed.localToWorld(
+                    new THREE.Vector3(0, 0.04, 0)
+                );
+                const motorNegative = terminalBlack.localToWorld(
+                    new THREE.Vector3(0, 0.04, 0)
+                );
+                const diodeAnode = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.diode.x + 0.25,
+                    CIRCUIT_LAYOUT.diode.y,
+                    CIRCUIT_LAYOUT.diode.z
+                );
+                const diodeCathode = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.diode.x - 0.25,
+                    CIRCUIT_LAYOUT.diode.y,
+                    CIRCUIT_LAYOUT.diode.z
+                );
+                const capacitorPositive = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.capacitor.x,
+                    MECH_DIM.baseTopY + 0.025,
+                    CIRCUIT_LAYOUT.capacitor.z - 0.06
+                );
+                const capacitorNegative = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.capacitor.x,
+                    MECH_DIM.baseTopY + 0.025,
+                    CIRCUIT_LAYOUT.capacitor.z + 0.06
+                );
+                const switchRedInput = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.switch.x + 0.13,
+                    CIRCUIT_LAYOUT.switch.y - 0.02,
+                    CIRCUIT_LAYOUT.switch.z - 0.08
+                );
+                const switchBlackInput = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.switch.x + 0.13,
+                    CIRCUIT_LAYOUT.switch.y - 0.02,
+                    CIRCUIT_LAYOUT.switch.z + 0.08
+                );
+                const switchRedOutput = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.switch.x - 0.13,
+                    CIRCUIT_LAYOUT.switch.y - 0.02,
+                    CIRCUIT_LAYOUT.switch.z - 0.08
+                );
+                const switchBlackOutput = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.switch.x - 0.13,
+                    CIRCUIT_LAYOUT.switch.y - 0.02,
+                    CIRCUIT_LAYOUT.switch.z + 0.08
+                );
+                const bulbPositive = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.led.x,
+                    MECH_DIM.baseTopY + 0.02,
+                    CIRCUIT_LAYOUT.led.z - 0.05
+                );
+                const bulbNegative = new THREE.Vector3(
+                    CIRCUIT_LAYOUT.led.x,
+                    MECH_DIM.baseTopY + 0.02,
+                    CIRCUIT_LAYOUT.led.z + 0.05
+                );
+                const motorWireRunZ = MECH_DIM.baseTopY + 1.55;
+
+                addCircuitWire([
+                    motorPositive,
+                    new THREE.Vector3(motorPositive.x, circuitWireY, motorPositive.z),
+                    new THREE.Vector3(motorPositive.x, circuitWireY, motorWireRunZ),
+                    new THREE.Vector3(diodeAnode.x, circuitWireY, motorWireRunZ),
+                    new THREE.Vector3(diodeAnode.x, circuitWireY, diodeAnode.z),
+                    diodeAnode
+                ], redWireMat);
+                addCircuitWire([
+                    diodeCathode,
+                    new THREE.Vector3(diodeCathode.x, circuitWireY, diodeCathode.z),
+                    new THREE.Vector3(capacitorPositive.x, circuitWireY, capacitorPositive.z),
+                    capacitorPositive
+                ], redWireMat);
+                addCircuitWire([
+                    motorNegative,
+                    new THREE.Vector3(motorNegative.x, circuitWireY, motorNegative.z),
+                    new THREE.Vector3(motorNegative.x, circuitWireY, motorWireRunZ),
+                    new THREE.Vector3(capacitorNegative.x, circuitWireY, motorWireRunZ),
+                    capacitorNegative
+                ], blackWireMat);
+                addCircuitWire([capacitorPositive, switchRedInput], redWireMat);
+                addCircuitWire([capacitorNegative, switchBlackInput], blackWireMat);
+                addCircuitWire([switchRedOutput, bulbPositive], redWireMat);
+                addCircuitWire([switchBlackOutput, bulbNegative], blackWireMat);
+
+                resizeCanvases();
+                update3DVisuals(0.016);
+                set3DStatus('ready');
+            } catch (err) {
+                console.error('3D initialization error:', err);
+                set3DStatus(
+                    'error',
+                    'เกิดข้อผิดพลาดระหว่างสร้างโมเดล 3D',
+                    'ระบบป้องกันข้อผิดพลาดทำงานแล้ว สามารถกดลองใหม่ได้หรือใช้งานส่วนควบคุมและวงจรด้านล่าง'
+                );
+            }
+        }
+
+        function alignCylinderBetween(mesh, p1, p2) {
+            if (!mesh) return;
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            mesh.scale.set(1, Math.max(0.001, len), 1);
+            mesh.position.copy(p1).addScaledVector(dir, 0.5);
+            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        }
+
+        function update3DVisuals(dt) {
+            if (!is3DReady || !renderer || !scene || !camera || !model3D.topAssembly) return;
+
+            if (model3D.camTween && controls) {
+                model3D.camTween.t = Math.min(1, model3D.camTween.t + dt * 2.8);
+                const ease = 1 - Math.pow(1 - model3D.camTween.t, 3);
+                camera.position.lerpVectors(model3D.camTween.startPos, model3D.camTween.endPos, ease);
+                controls.target.lerpVectors(model3D.camTween.startTarget, model3D.camTween.endTarget, ease);
+                if (model3D.camTween.t >= 1) model3D.camTween = null;
+            }
+
+            if (controls) controls.update();
+
+            // 1. Top footstep plate compression
+            const currentTopY = MECH_DIM.topRestY - state.plateCompression * MECH_DIM.maxStroke3D;
+            model3D.topAssembly.position.y = currentTopY;
+
+            // 2. 4 helical metal springs compression
+            const compRatio = 1 - state.plateCompression * 0.42;
+            model3D.springs.forEach(s => {
+                s.mesh.scale.y = compRatio;
+            });
+
+            // 3. Pulley, gears & motor shaft rotation
+            model3D.redPulley.rotation.x = state.pulleyAngle;
+            const gear0Angle = -state.motorAngle / GEAR_TRAIN_RATIO;
+            if (model3D.lowerShaftPulley) {
+                model3D.lowerShaftPulley.rotation.x = -state.driveSpoolAngle;
+            }
+            if (model3D.inputClutch) {
+                model3D.inputClutch.rotation.x = gear0Angle;
+            }
+            if (model3D.gears.length >= GEAR_LAYOUT.length) {
+                const shaftAngles = [gear0Angle];
+                for (let shaftIndex = 1; shaftIndex < GEAR_SHAFTS.length; shaftIndex++) {
+                    shaftAngles.push(-shaftAngles[shaftIndex - 1] * GEAR_STAGE_RATIO);
+                }
+                GEAR_LAYOUT.forEach((gear, index) => {
+                    model3D.gears[index].rotation.z = shaftAngles[gear.shaft];
+                });
+                model3D.motorShaft.rotation.x = shaftAngles[GEAR_SHAFTS.length - 1];
+            }
+
+            // 4. Dynamic red string runs from the top plate, through the pulley and lower shaft, to the upright post.
+            const pTopAnchor = new THREE.Vector3(-0.35, currentTopY - 0.08, -0.45);
+            const pPulleyEntry = pulleyAssemblyWorldPoint(
+                0.0,
+                MID_Y + 0.14,
+                -0.35
+            );
+            const pPulleyExit = pulleyAssemblyWorldPoint(
+                0.05,
+                MID_Y - 0.16,
+                -0.22
+            );
+            const pLowerSpool = model3D.lowerShaftPulley.getWorldPosition(
+                new THREE.Vector3()
+            );
+            const pPostAnchor = new THREE.Vector3(
+                TENSIONER_ANCHOR.x,
+                TENSIONER_ANCHOR.y,
+                TENSIONER_ANCHOR.z
+            );
+
+            alignCylinderBetween(model3D.cordUpper, pTopAnchor, pPulleyEntry);
+            alignCylinderBetween(model3D.cordMid, pPulleyExit, pLowerSpool);
+            alignCylinderBetween(model3D.cordAnchor, pLowerSpool, pPostAnchor);
+
+            // 5. Tactile switch plunger & capacitor charge indicator
+            const switchClosed = state.switchPressed || state.switchLatched;
+            model3D.switchCap.position.y = switchClosed ? 0.055 : 0.095;
+
+            // 6. Selected bulb glow follows its color-specific forward voltage.
+            const ledBrightness = (switchClosed && state.capVoltage > BULB_COLORS[state.bulbColor].forwardVoltage)
+                ? Math.min(1, state.ledCurrentMA / 22)
+                : 0;
+            model3D.ledDomeMat.emissiveIntensity = 0.05 + ledBrightness * 3.2;
+            model3D.ledPointLight.intensity = ledBrightness * 3.8;
+
+            renderer.render(scene, camera);
+        }
+
+        // Camera Presets
+        const cameraPresets = {
+            iso: { pos: new THREE.Vector3(6.8, 5.6, 8.2), target: new THREE.Vector3(0, 2.3, 0.3) },
+            tensioner: {
+                pos: new THREE.Vector3(-4.2, 2.4, 4.6),
+                target: new THREE.Vector3(
+                    TENSIONER_ANCHOR.x,
+                    TENSIONER_ANCHOR.y,
+                    TENSIONER_ANCHOR.z
+                )
+            },
+            gears: {
+                pos: new THREE.Vector3(0.1, 2.2, -4.1),
+                target: new THREE.Vector3(
+                    GEAR_LAYOUT_CENTER_X,
+                    MECH_DIM.shaftY,
+                    GEAR_STAGE_Z[1]
+                )
+            },
+            circuit: { pos: new THREE.Vector3(-0.2, 3.2, 6.4), target: new THREE.Vector3(-0.2, 0.4, 2.9) }
+        };
+
+        document.querySelectorAll('.cam-preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.cam-preset-btn').forEach(b => {
+                    b.classList.remove('bg-sky-500/20', 'text-sky-300', 'border-sky-500/50');
+                    b.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+                });
+                btn.classList.add('bg-sky-500/20', 'text-sky-300', 'border-sky-500/50');
+                btn.classList.remove('bg-slate-800', 'text-slate-300', 'border-slate-700');
+
+                const preset = cameraPresets[btn.dataset.cam];
+                if (preset && camera && controls) {
+                    model3D.camTween = {
+                        t: 0,
+                        startPos: camera.position.clone(),
+                        endPos: preset.pos.clone(),
+                        startTarget: controls.target.clone(),
+                        endTarget: preset.target.clone()
+                    };
+                }
+            });
+        });
+
+        btnRetry3D.addEventListener('click', () => {
+            init3DScene();
+        });
+
+        // --- Responsive Canvas Sizing ---
+        function resizeCanvases() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            if (renderer && camera && mechCanvas.parentElement) {
+                const rect3D = mechCanvas.parentElement.getBoundingClientRect();
+                const w3 = Math.max(10, rect3D.width);
+                const h3 = Math.max(10, rect3D.height);
+                camera.aspect = w3 / h3;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w3, h3, false);
+            }
+
+            [circuitCanvas, scopeCanvas].forEach(canvas => {
+                if (!canvas || !canvas.parentElement) return;
+                const rect = canvas.parentElement.getBoundingClientRect();
+                canvas.width = Math.max(10, Math.floor(rect.width * dpr));
+                canvas.height = Math.max(10, Math.floor(rect.height * dpr));
+                const ctx = canvas.getContext('2d');
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            });
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // --- User Interaction Event Listeners ---
+        function setStepping(active) {
+            state.isStepping = active;
+            if (active) {
+                btnStep.classList.add('pressed', 'ring-4', 'ring-sky-400/40');
+            } else {
+                btnStep.classList.remove('pressed', 'ring-4', 'ring-sky-400/40');
+            }
+        }
+
+        btnStep.addEventListener('mousedown', (e) => { e.preventDefault(); setStepping(true); });
+        window.addEventListener('mouseup', () => {
+            if (state.isStepping) {
+                setStepping(false);
+                if (controls) controls.enabled = true;
+            }
+        });
+        btnStep.addEventListener('touchstart', (e) => { e.preventDefault(); setStepping(true); }, { passive: false });
+        btnStep.addEventListener('touchend', (e) => { e.preventDefault(); setStepping(false); });
+
+        function updateRaycaster(clientX, clientY) {
+            if (!is3DReady || !camera || !model3D.raycaster || !model3D.mouse || !model3D.pedalHitMeshes.length) {
+                return false;
+            }
+            const rect = mechCanvas.getBoundingClientRect();
+            model3D.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            model3D.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            model3D.raycaster.setFromCamera(model3D.mouse, camera);
+            const hits = model3D.raycaster.intersectObjects(model3D.pedalHitMeshes, false);
+            return hits.length > 0;
+        }
+
+        mechCanvas.addEventListener('pointermove', (e) => {
+            const hit = updateRaycaster(e.clientX, e.clientY);
+            model3D.isHoveringPedal = hit;
+            mechCanvas.style.cursor = hit ? 'pointer' : 'grab';
+            if (hit) {
+                pedalHoverBadge.textContent = 'คลิกค้างเพื่อเหยียบแป้น 3D ลง! (PEDAL READY)';
+                pedalHoverBadge.className = 'bg-sky-950/90 backdrop-blur-md px-2.5 py-1 rounded-lg border border-sky-400 text-[11px] text-sky-200 font-semibold shadow';
+            } else {
+                pedalHoverBadge.textContent = 'คลิกที่แผ่นรองเหยียบสีฟ้าด้านบนเพื่อเหยียบ • ลากเพื่อหมุน 360°';
+                pedalHoverBadge.className = 'bg-slate-900/85 backdrop-blur-md px-2.5 py-1 rounded-lg border border-sky-500/30 text-[11px] text-sky-300 shadow';
+            }
+        });
+
+        mechCanvas.addEventListener('pointerdown', (e) => {
+            if (updateRaycaster(e.clientX, e.clientY)) {
+                if (controls) controls.enabled = false;
+                setStepping(true);
+            }
+        });
+
+        mechCanvas.addEventListener('pointerup', () => {
+            if (state.isStepping) setStepping(false);
+            if (controls) controls.enabled = true;
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.repeat) {
+                e.preventDefault();
+                setStepping(true);
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                setStepping(false);
+            }
+        });
+
+        btnAutoStep.addEventListener('click', () => {
+            state.autoWalk = !state.autoWalk;
+            if (state.autoWalk) {
+                btnAutoStep.classList.add('border-sky-500', 'bg-sky-950/60', 'text-sky-300');
+                autoDot.classList.replace('bg-slate-500', 'bg-sky-400');
+                autoDot.classList.add('animate-ping');
+            } else {
+                btnAutoStep.classList.remove('border-sky-500', 'bg-sky-950/60', 'text-sky-300');
+                autoDot.classList.replace('bg-sky-400', 'bg-slate-500');
+                autoDot.classList.remove('animate-ping');
+                setStepping(false);
+            }
+        });
+
+        btnReset.addEventListener('click', () => {
+            state.capVoltage = 0;
+            state.motorAngularVel = 0;
+            state.motorVoltage = 0;
+            state.historyMotorV.fill(0);
+            state.historyCapV.fill(0);
+        });
+
+        function updateSwitchVisuals() {
+            const isClosed = state.switchPressed || state.switchLatched;
+            if (isClosed) {
+                btnSwitchHold.classList.add('border-amber-400', 'bg-amber-500/20');
+                switchLedDot.classList.remove('bg-slate-600');
+                switchLedDot.classList.add('bg-amber-400', 'shadow-[0_0_12px_#fbbf24]');
+            } else {
+                btnSwitchHold.classList.remove('border-amber-400', 'bg-amber-500/20');
+                switchLedDot.classList.add('bg-slate-600');
+                switchLedDot.classList.remove('bg-amber-400', 'shadow-[0_0_12px_#fbbf24]');
+            }
+
+            if (state.switchLatched) {
+                btnSwitchLatch.classList.add('border-sky-500', 'bg-sky-950/60');
+                latchLabel.textContent = 'ล็อกเปิด (ON)';
+                latchLabel.classList.replace('text-sky-400', 'text-amber-400');
+            } else {
+                btnSwitchLatch.classList.remove('border-sky-500', 'bg-sky-950/60');
+                latchLabel.textContent = 'ล็อกสวิตช์';
+                latchLabel.classList.replace('text-amber-400', 'text-sky-400');
+            }
+        }
+
+        btnSwitchHold.addEventListener('mousedown', (e) => { e.preventDefault(); state.switchPressed = true; updateSwitchVisuals(); });
+        window.addEventListener('mouseup', () => { if (state.switchPressed) { state.switchPressed = false; updateSwitchVisuals(); } });
+        btnSwitchHold.addEventListener('touchstart', (e) => { e.preventDefault(); state.switchPressed = true; updateSwitchVisuals(); }, { passive: false });
+        btnSwitchHold.addEventListener('touchend', (e) => { e.preventDefault(); state.switchPressed = false; updateSwitchVisuals(); });
+
+        btnSwitchLatch.addEventListener('click', () => {
+            state.switchLatched = !state.switchLatched;
+            updateSwitchVisuals();
+        });
+
+        sliderForce.addEventListener('input', (e) => {
+            state.footForce = parseInt(e.target.value, 10);
+            lblForce.textContent = `${state.footForce} N (~${Math.round(state.footForce / 9.81)} kg)`;
+        });
+
+        sliderGear.addEventListener('input', (e) => {
+            state.gearRatio = parseInt(e.target.value, 10);
+            lblGear.textContent = `1 : ${state.gearRatio}`;
+        });
+
+        sliderLoad.addEventListener('input', (e) => {
+            state.loadResistance = parseInt(e.target.value, 10);
+            const tag = state.loadResistance <= 25 ? 'High Glow' : (state.loadResistance >= 65 ? 'Low Drain' : 'Standard');
+            lblLoad.textContent = `${state.loadResistance} Ω (${tag})`;
+        });
+
+        sliderSpring.addEventListener('input', (e) => {
+            state.springLevel = parseInt(e.target.value, 10);
+            const names = { 1: 'นุ่ม (Soft)', 2: 'ปานกลาง (Medium)', 3: 'แข็ง (Stiff)' };
+            lblSpring.textContent = names[state.springLevel];
+        });
+
+        document.querySelectorAll('.diode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.diode-btn').forEach(b => {
+                    b.classList.remove('active', 'border-sky-500', 'bg-sky-500/15', 'text-sky-300');
+                    b.classList.add('border-slate-700', 'bg-slate-900', 'text-slate-400');
+                });
+                btn.classList.add('active', 'border-sky-500', 'bg-sky-500/15', 'text-sky-300');
+                btn.classList.remove('border-slate-700', 'bg-slate-900', 'text-slate-400');
+                state.diodeType = btn.dataset.diode;
+            });
+        });
+
+        document.querySelectorAll('.cap-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.cap-btn').forEach(b => {
+                    b.classList.remove('active', 'border-emerald-500', 'bg-emerald-500/15', 'text-emerald-300', 'font-bold');
+                    b.classList.add('border-slate-700', 'bg-slate-900', 'text-slate-400');
+                });
+                btn.classList.add('active', 'border-emerald-500', 'bg-emerald-500/15', 'text-emerald-300', 'font-bold');
+                btn.classList.remove('border-slate-700', 'bg-slate-900', 'text-slate-400');
+                state.capacitanceUF = parseInt(btn.dataset.cap, 10);
+            });
+        });
+
+        function setBulbButtonState(buttons, selectedValue, dataKey) {
+            buttons.forEach(button => {
+                const selected = button.dataset[dataKey] === selectedValue;
+                button.setAttribute('aria-pressed', String(selected));
+                button.classList.toggle('active', selected);
+                button.classList.remove(
+                    'border-sky-500',
+                    'bg-sky-500/15',
+                    'text-sky-300',
+                    'border-rose-500',
+                    'bg-rose-500/15',
+                    'text-rose-200',
+                    'border-slate-700',
+                    'bg-slate-900',
+                    'text-slate-400'
+                );
+                if (selected) {
+                    button.classList.add('border-sky-500', 'bg-sky-500/15', 'text-sky-300');
+                } else {
+                    button.classList.add('border-slate-700', 'bg-slate-900', 'text-slate-400');
+                }
+            });
+        }
+
+        const bulbShapeButtons = Array.from(document.querySelectorAll('.bulb-shape-btn'));
+        const bulbColorButtons = Array.from(document.querySelectorAll('.bulb-color-btn'));
+        bulbShapeButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.bulbShape = btn.dataset.bulbShape;
+                setBulbButtonState(bulbShapeButtons, state.bulbShape, 'bulbShape');
+                applyBulbAppearance();
+                renderCircuit();
+            });
+        });
+        bulbColorButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.bulbColor = btn.dataset.bulbColor;
+                setBulbButtonState(bulbColorButtons, state.bulbColor, 'bulbColor');
+                applyBulbAppearance();
+                renderCircuit();
+            });
+        });
+
+        // --- Physics & Circuit Simulation Step ---
+        let scopeSampleTimer = 0;
+
+        function updatePhysics(dt) {
+            if (state.autoWalk) {
+                state.autoTimer += dt;
+                const cycle = state.autoTimer % 1.35;
+                setStepping(cycle < 0.42);
+            }
+
+            const springK = state.springLevel === 1 ? 26 : (state.springLevel === 2 ? 38 : 54);
+            const damping = 7.5;
+            const prevCompression = state.plateCompression;
+
+            if (state.isStepping) {
+                const targetCompression = Math.min(1.0, state.footForce / 520);
+                const pushSpeed = (state.footForce / 450) * 4.8;
+                state.plateCompression += (targetCompression - state.plateCompression) * Math.min(1, pushSpeed * dt * 2.4);
+            } else {
+                const springForce = -springK * state.plateCompression;
+                const dampForce = -damping * state.plateVelocity;
+                state.plateVelocity += (springForce + dampForce) * dt;
+                state.plateCompression += state.plateVelocity * dt;
+                if (state.plateCompression <= 0) {
+                    state.plateCompression = 0;
+                    state.plateVelocity = 0;
+                }
+            }
+
+            const deltaComp = state.plateCompression - prevCompression;
+
+            if (deltaComp > 0.0001) {
+                const cordLinearSpeed = (
+                    deltaComp / dt
+                ) * MECH_DIM.maxStroke3D;
+                const spoolRadVel = cordLinearSpeed / DRIVE_SPOOL_RADIUS;
+                state.pulleyAngle += (
+                    cordLinearSpeed * dt / RED_PULLEY_RADIUS
+                );
+                state.driveSpoolAngle += (
+                    cordLinearSpeed * dt / DRIVE_SPOOL_RADIUS
+                );
+
+                const targetMotorOmega = spoolRadVel * state.gearRatio;
+                state.motorAngularVel = Math.max(state.motorAngularVel, targetMotorOmega);
+            } else {
+                if (deltaComp < -0.0001) {
+                    const cordReturn = deltaComp * MECH_DIM.maxStroke3D;
+                    state.pulleyAngle += cordReturn / RED_PULLEY_RADIUS;
+                }
+                const elecLoadDrag = state.diodeConducting ? 2.4 : 0.75;
+                state.motorAngularVel *= Math.exp(-elecLoadDrag * dt);
+                if (state.motorAngularVel < 0.5) state.motorAngularVel = 0;
+            }
+
+            state.motorAngle += state.motorAngularVel * dt;
+
+            const Ke = 0.0125;
+            state.motorVoltage = state.motorAngularVel * Ke;
+
+            const diodeVf = state.diodeType === 'silicon' ? 0.70 : 0.22;
+            const rMotorInternal = 4.2;
+            const capFarads = state.capacitanceUF * 1e-6;
+
+            if (state.motorVoltage > state.capVoltage + diodeVf) {
+                state.diodeConducting = true;
+                const vNet = state.motorVoltage - state.capVoltage - diodeVf;
+                const iCharge = vNet / rMotorInternal;
+                state.diodeCurrentMA = iCharge * 1000;
+                state.capVoltage += (iCharge / capFarads) * dt;
+                if (state.capVoltage > 6.0) state.capVoltage = 6.0;
+            } else {
+                state.diodeConducting = false;
+                state.diodeCurrentMA = 0;
+            }
+
+            state.capVoltage *= Math.exp(-0.012 * dt);
+
+            const switchClosed = state.switchPressed || state.switchLatched;
+            const ledVf = BULB_COLORS[state.bulbColor].forwardVoltage;
+
+            if (switchClosed && state.capVoltage > ledVf) {
+                const iLed = (state.capVoltage - ledVf) / state.loadResistance;
+                state.ledCurrentMA = iLed * 1000;
+                state.capVoltage -= (iLed / capFarads) * dt;
+                if (state.capVoltage < 0) state.capVoltage = 0;
+            } else {
+                state.ledCurrentMA = 0;
+            }
+
+            const flowSpeed = Math.max(state.diodeCurrentMA * 0.15, state.ledCurrentMA * 0.35);
+            state.particleOffset = (state.particleOffset + flowSpeed * dt) % 24;
+
+            scopeSampleTimer += dt;
+            if (scopeSampleTimer >= 0.033) {
+                scopeSampleTimer = 0;
+                state.historyMotorV.push(state.motorVoltage);
+                state.historyMotorV.shift();
+                state.historyCapV.push(state.capVoltage);
+                state.historyCapV.shift();
+            }
+
+            const strokeMM = (state.plateCompression * 55).toFixed(1);
+            const rpm = Math.round((state.motorAngularVel * 60) / (2 * Math.PI));
+            const storedMJ = 0.5 * capFarads * (state.capVoltage ** 2) * 1000;
+
+            hudCompression.textContent = `${strokeMM} mm`;
+            hudMotorRpm.textContent = `${rpm.toLocaleString()} RPM`;
+
+            valMotorV.textContent = `${state.motorVoltage.toFixed(2)} V`;
+            valCapV.textContent = `${state.capVoltage.toFixed(2)} V`;
+            valCurrent.textContent = `${state.ledCurrentMA.toFixed(1)} mA`;
+            valEnergy.textContent = `${storedMJ.toFixed(1)} mJ`;
+
+            if (state.diodeConducting) {
+                diodeStateBadge.textContent = 'DIODE: FORWARD (ชาร์จไฟ)';
+                diodeStateBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-400 border border-emerald-700/70';
+            } else if (state.capVoltage > 0.1) {
+                diodeStateBadge.textContent = 'DIODE: BLOCKING (กันไฟย้อน)';
+                diodeStateBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-950/80 text-amber-300 border border-amber-700/60';
+            } else {
+                diodeStateBadge.textContent = 'DIODE: IDLE';
+                diodeStateBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700';
+            }
+
+            hudSwitchState.textContent = switchClosed ? 'ปิดวงจร (CLOSED)' : 'เปิดวงจร (OPEN)';
+            hudSwitchState.className = switchClosed ? 'text-emerald-400 font-mono' : 'text-amber-400 font-mono';
+
+            if (state.ledCurrentMA > 1.0) {
+                hudLedState.textContent = `สว่าง (${Math.min(100, Math.round(state.ledCurrentMA * 2.2))}%)`;
+                hudLedState.className = 'text-rose-400 font-mono font-bold';
+            } else {
+                hudLedState.textContent = 'ดับ (OFF)';
+                hudLedState.className = 'text-slate-500 font-mono';
+            }
+        }
+
+        // --- 2. Render Electronic Circuit & Energy Flow Canvas ---
+        function renderCircuit() {
+            const w = circuitCanvas.clientWidth;
+            const h = circuitCanvas.clientHeight;
+            circuitCtx.clearRect(0, 0, w, h);
+
+            const padX = 28;
+            const padY = 36;
+            const boardW = Math.max(40, w - padX * 2);
+            const boardH = Math.max(40, h - padY * 2);
+
+            circuitCtx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+            circuitCtx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+            circuitCtx.lineWidth = 1.5;
+            circuitCtx.beginPath();
+            circuitCtx.roundRect(padX, padY, boardW, boardH, 16);
+            circuitCtx.fill();
+            circuitCtx.stroke();
+
+            const motorX = padX + boardW * 0.18;
+            const topWireY = padY + boardH * 0.25;
+            const botWireY = padY + boardH * 0.78;
+            const diodeX = padX + boardW * 0.42;
+            const capX = padX + boardW * 0.60;
+            const switchX = padX + boardW * 0.78;
+            const ledX = padX + boardW * 0.90;
+            const midY = (topWireY + botWireY) / 2;
+            const bulbColor = BULB_COLORS[state.bulbColor] || BULB_COLORS.red;
+            const switchClosed = state.switchPressed || state.switchLatched;
+            const capCharged = state.capVoltage > 0.2;
+
+            circuitCtx.lineWidth = 3.5;
+            circuitCtx.lineCap = 'round';
+            circuitCtx.lineJoin = 'round';
+
+            const drawWirePath = (points, color) => {
+                circuitCtx.strokeStyle = color;
+                circuitCtx.beginPath();
+                circuitCtx.moveTo(points[0][0], points[0][1]);
+                points.slice(1).forEach(([x, y]) => circuitCtx.lineTo(x, y));
+                circuitCtx.stroke();
+            };
+            const positiveChargeColor = state.motorVoltage > 0.2 ? '#f87171' : '#7f1d1d';
+            const capacitorWireColor = capCharged ? '#ef4444' : '#7f1d1d';
+            const loadWireColor = switchClosed && capCharged ? bulbColor.css : '#64748b';
+
+            drawWirePath([
+                [motorX, midY - 22],
+                [motorX, topWireY],
+                [diodeX - 18, topWireY]
+            ], positiveChargeColor);
+            drawWirePath([
+                [diodeX + 18, topWireY],
+                [capX, topWireY]
+            ], capacitorWireColor);
+            drawWirePath([
+                [capX, topWireY],
+                [switchX - 16, topWireY]
+            ], capacitorWireColor);
+            drawWirePath([
+                [switchX + 16, topWireY],
+                [ledX, topWireY],
+                [ledX, midY - 16]
+            ], loadWireColor);
+
+            drawWirePath([
+                [motorX, midY + 22],
+                [motorX, botWireY],
+                [capX, botWireY]
+            ], '#475569');
+            drawWirePath([
+                [capX, midY + 22],
+                [capX, botWireY]
+            ], '#475569');
+            drawWirePath([
+                [capX, botWireY],
+                [switchX - 16, botWireY]
+            ], '#475569');
+            drawWirePath([
+                [switchX + 16, botWireY],
+                [ledX, botWireY],
+                [ledX, midY + 16]
+            ], '#475569');
+            drawWirePath([
+                [switchX - 16, botWireY],
+                [switchX - 4, botWireY],
+                ...(switchClosed
+                    ? [[switchX + 16, botWireY]]
+                    : [[switchX + 8, botWireY - 12]])
+            ], switchClosed ? '#fbbf24' : '#94a3b8');
+
+            if (state.diodeConducting && state.diodeCurrentMA > 0.5) {
+                circuitCtx.fillStyle = '#38bdf8';
+                for (let x = motorX + state.particleOffset; x < capX; x += 24) {
+                    circuitCtx.beginPath();
+                    circuitCtx.arc(x, topWireY, 3.2, 0, Math.PI * 2);
+                    circuitCtx.fill();
+                }
+            }
+            if (switchClosed && state.ledCurrentMA > 1.0) {
+                circuitCtx.fillStyle = '#fbbf24';
+                for (let x = capX + state.particleOffset; x < ledX; x += 24) {
+                    circuitCtx.beginPath();
+                    circuitCtx.arc(x, topWireY, 3.5, 0, Math.PI * 2);
+                    circuitCtx.fill();
+                }
+            }
+
+            // DC Generator Symbol
+            circuitCtx.save();
+            circuitCtx.translate(motorX, midY);
+            circuitCtx.beginPath();
+            circuitCtx.arc(0, 0, 22, 0, Math.PI * 2);
+            circuitCtx.fillStyle = '#1e293b';
+            circuitCtx.fill();
+            circuitCtx.lineWidth = 2.5;
+            circuitCtx.strokeStyle = state.motorVoltage > 0.2 ? '#38bdf8' : '#64748b';
+            circuitCtx.stroke();
+            circuitCtx.fillStyle = '#f8fafc';
+            circuitCtx.font = 'bold 13px "JetBrains Mono", monospace';
+            circuitCtx.textAlign = 'center';
+            circuitCtx.textBaseline = 'middle';
+            circuitCtx.fillText('M', 0, 0);
+            circuitCtx.fillStyle = '#f87171';
+            circuitCtx.font = 'bold 11px monospace';
+            circuitCtx.fillText('+', -12, -26);
+            circuitCtx.fillStyle = '#94a3b8';
+            circuitCtx.fillText('-', -12, 27);
+            circuitCtx.restore();
+
+            // Diode Symbol
+            circuitCtx.save();
+            circuitCtx.translate(diodeX, topWireY);
+            circuitCtx.fillStyle = '#0f172a';
+            circuitCtx.strokeStyle = state.diodeConducting ? '#34d399' : '#94a3b8';
+            circuitCtx.lineWidth = 2;
+            circuitCtx.fillRect(-16, -9, 32, 18);
+            circuitCtx.strokeRect(-16, -9, 32, 18);
+            circuitCtx.fillStyle = '#e2e8f0';
+            circuitCtx.fillRect(8, -8, 4, 16);
+            circuitCtx.beginPath();
+            circuitCtx.moveTo(-6, -5);
+            circuitCtx.lineTo(4, 0);
+            circuitCtx.lineTo(-6, 5);
+            circuitCtx.closePath();
+            circuitCtx.fillStyle = state.diodeConducting ? '#34d399' : '#64748b';
+            circuitCtx.fill();
+            circuitCtx.restore();
+
+            // Capacitor Symbol
+            circuitCtx.save();
+            circuitCtx.translate(capX, midY);
+            const capH = 44;
+            const capW = 28;
+            circuitCtx.fillStyle = '#0f172a';
+            circuitCtx.strokeStyle = '#94a3b8';
+            circuitCtx.lineWidth = 2;
+            circuitCtx.beginPath();
+            circuitCtx.roundRect(-capW / 2, -capH / 2, capW, capH, 4);
+            circuitCtx.fill();
+            circuitCtx.stroke();
+
+            const fillRatio = Math.min(1, state.capVoltage / 4.5);
+            if (fillRatio > 0.01) {
+                const fillH = (capH - 4) * fillRatio;
+                circuitCtx.fillStyle = state.capVoltage >= bulbColor.forwardVoltage
+                    ? 'rgba(52, 211, 153, 0.75)'
+                    : 'rgba(56, 189, 248, 0.65)';
+                circuitCtx.beginPath();
+                circuitCtx.roundRect(-capW / 2 + 2, capH / 2 - 2 - fillH, capW - 4, fillH, 2);
+                circuitCtx.fill();
+            }
+
+            circuitCtx.fillStyle = 'rgba(226, 232, 240, 0.25)';
+            circuitCtx.fillRect(capW / 2 - 6, -capH / 2 + 1, 5, capH - 2);
+            circuitCtx.fillStyle = '#f8fafc';
+            circuitCtx.font = 'bold 10px monospace';
+            circuitCtx.textAlign = 'center';
+            circuitCtx.fillText(`${state.capVoltage.toFixed(1)}V`, 0, 3);
+            circuitCtx.restore();
+
+            // 4-Pin Switch Symbol
+            circuitCtx.save();
+            circuitCtx.translate(switchX, topWireY);
+            circuitCtx.fillStyle = '#1e293b';
+            circuitCtx.strokeStyle = switchClosed ? '#fbbf24' : '#64748b';
+            circuitCtx.lineWidth = 2;
+            circuitCtx.fillRect(-14, -10, 28, 20);
+            circuitCtx.strokeRect(-14, -10, 28, 20);
+            circuitCtx.strokeStyle = switchClosed ? '#fbbf24' : '#94a3b8';
+            circuitCtx.lineWidth = 3;
+            circuitCtx.beginPath();
+            circuitCtx.moveTo(-12, 0);
+            if (switchClosed) circuitCtx.lineTo(12, 0);
+            else circuitCtx.lineTo(10, -14);
+            circuitCtx.stroke();
+            circuitCtx.restore();
+
+            // Selected bulb symbol
+            circuitCtx.save();
+            circuitCtx.translate(ledX, midY);
+            const ledBrightness = (switchClosed && state.capVoltage > bulbColor.forwardVoltage)
+                ? Math.min(1, state.ledCurrentMA / 22)
+                : 0;
+
+            if (ledBrightness > 0.02) {
+                const glowRadius = 26 + ledBrightness * 36;
+                const glow = circuitCtx.createRadialGradient(0, 0, 4, 0, 0, glowRadius);
+                glow.addColorStop(0, `rgba(${bulbColor.rgb}, ${0.85 * ledBrightness})`);
+                glow.addColorStop(0.5, `rgba(${bulbColor.rgb}, ${0.35 * ledBrightness})`);
+                glow.addColorStop(1, `rgba(${bulbColor.rgb}, 0)`);
+                circuitCtx.fillStyle = glow;
+                circuitCtx.beginPath();
+                circuitCtx.arc(0, 0, glowRadius, 0, Math.PI * 2);
+                circuitCtx.fill();
+            }
+
+            circuitCtx.beginPath();
+            if (state.bulbShape === 'heart') {
+                circuitCtx.moveTo(0, 14);
+                circuitCtx.bezierCurveTo(-4, 10, -16, 2, -16, -7);
+                circuitCtx.bezierCurveTo(-16, -17, -4, -18, 0, -9);
+                circuitCtx.bezierCurveTo(4, -18, 16, -17, 16, -7);
+                circuitCtx.bezierCurveTo(16, 2, 4, 10, 0, 14);
+                circuitCtx.closePath();
+            } else {
+                circuitCtx.arc(0, 0, 14, 0, Math.PI * 2);
+            }
+            circuitCtx.fillStyle = ledBrightness > 0.05 ? bulbColor.css : bulbColor.off;
+            circuitCtx.fill();
+            circuitCtx.lineWidth = 2;
+            circuitCtx.strokeStyle = ledBrightness > 0.05 ? '#f8fafc' : bulbColor.css;
+            circuitCtx.stroke();
+            circuitCtx.restore();
+
+            circuitCtx.textAlign = 'center';
+            circuitCtx.font = '10px "Noto Sans Thai", sans-serif';
+            circuitCtx.fillStyle = '#94a3b8';
+            circuitCtx.fillText('มอเตอร์เจนฯ', motorX, midY + 40);
+            circuitCtx.fillText('ไดโอด', diodeX, topWireY - 16);
+            circuitCtx.fillText('คาปาซิเตอร์', capX, midY + 34);
+            circuitCtx.fillText(`${state.capacitanceUF}µF`, capX, midY + 46);
+            circuitCtx.fillText('สวิตช์ 4 ขา', switchX, topWireY - 18);
+            circuitCtx.fillText(
+                `หลอด${state.bulbShape === 'heart' ? 'หัวใจ' : 'กลม'} • ${bulbColor.label}`,
+                ledX,
+                midY + 30
+            );
+        }
+
+        // --- 3. Render Mini Oscilloscope Waveform ---
+        function renderScope() {
+            const w = scopeCanvas.clientWidth;
+            const h = scopeCanvas.clientHeight;
+            scopeCtx.clearRect(0, 0, w, h);
+
+            scopeCtx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+            scopeCtx.lineWidth = 1;
+            [0.25, 0.5, 0.75].forEach(ratio => {
+                const y = h * ratio;
+                scopeCtx.beginPath();
+                scopeCtx.moveTo(0, y);
+                scopeCtx.lineTo(w, y);
+                scopeCtx.stroke();
+            });
+
+            const maxV = 5.5;
+            const threshY = h - (2.0 / maxV) * h;
+            scopeCtx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+            scopeCtx.setLineDash([4, 4]);
+            scopeCtx.beginPath();
+            scopeCtx.moveTo(0, threshY);
+            scopeCtx.lineTo(w, threshY);
+            scopeCtx.stroke();
+            scopeCtx.setLineDash([]);
+
+            const plotLine = (data, color) => {
+                scopeCtx.strokeStyle = color;
+                scopeCtx.lineWidth = 2;
+                scopeCtx.beginPath();
+                const stepX = w / (data.length - 1);
+                for (let i = 0; i < data.length; i++) {
+                    const x = i * stepX;
+                    const clamped = Math.min(maxV, Math.max(0, data[i]));
+                    const y = h - (clamped / maxV) * (h - 6) - 3;
+                    if (i === 0) scopeCtx.moveTo(x, y);
+                    else scopeCtx.lineTo(x, y);
+                }
+                scopeCtx.stroke();
+            };
+
+            plotLine(state.historyMotorV, '#38bdf8');
+            plotLine(state.historyCapV, '#34d399');
+        }
+
+        // --- Main Animation Loop ---
+        let lastTimestamp = null;
+        function animateLoop(timestamp) {
+            try {
+                if (!lastTimestamp) lastTimestamp = timestamp;
+                const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTimestamp) / 1000));
+                lastTimestamp = timestamp;
+
+                updatePhysics(dt);
+                update3DVisuals(dt);
+                renderCircuit();
+                renderScope();
+            } catch (err) {
+                console.error('Simulation frame error:', err);
+            }
+            requestAnimationFrame(animateLoop);
+        }
+
+        window.addEventListener('error', (event) => {
+            console.warn('Caught runtime error:', event.message || event);
+        });
+
+        window.onload = function () {
+            resizeCanvases();
+            init3DScene();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+    <script>
+        (() => {
+            const screens = {
+                welcome: document.getElementById('welcomeScreen'),
+                guide: document.getElementById('guideScreen')
+            };
+            const simulatorRegions = [
+                document.querySelector('body > header'),
+                document.querySelector('body > main')
+            ];
+            const simulatorTitle = document.title;
+
+            function setScreen(name) {
+                const isSimulator = name === 'simulator';
+                if (!isSimulator && !screens[name]) return;
+
+                Object.entries(screens).forEach(([screenName, element]) => {
+                    const active = name === screenName;
+                    element.hidden = !active;
+                    element.setAttribute('aria-hidden', String(!active));
+                });
+
+                simulatorRegions.forEach(region => {
+                    region.inert = !isSimulator;
+                    if (isSimulator) region.removeAttribute('aria-hidden');
+                    else region.setAttribute('aria-hidden', 'true');
+                });
+
+                document.body.classList.toggle('screen-active', !isSimulator);
+                document.title = isSimulator
+                    ? simulatorTitle
+                    : name === 'guide'
+                    ? 'วิธีใช้งานระบบ — KINETIC FOOTSTEP ENERGY GENERATION SYSTEM'
+                    : 'KINETIC FOOTSTEP ENERGY GENERATION SYSTEM';
+
+                const activeScreen = screens[name];
+                const focusTarget = isSimulator
+                    ? document.getElementById('btnStep')
+                    : activeScreen.querySelector('.screen-btn');
+                if (focusTarget) focusTarget.focus({ preventScroll: true });
+            }
+
+            document.querySelectorAll('[data-screen]').forEach(button => {
+                button.addEventListener('click', () => setScreen(button.dataset.screen));
+            });
+
+            document.addEventListener('keydown', event => {
+                const activeScreen = Object.values(screens).find(screen => !screen.hidden);
+                if (!activeScreen) return;
+
+                if (event.key === 'Escape') {
+                    if (activeScreen === screens.guide) setScreen('welcome');
+                    return;
+                }
+
+                if (event.key !== 'Tab') return;
+                const focusable = Array.from(activeScreen.querySelectorAll(
+                    'button:not([disabled]), a[href], input:not([disabled])'
+                ));
+                if (!focusable.length) return;
+
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            });
+
+            setScreen('welcome');
+        })();
+    </script>
+</body>
+</html>
