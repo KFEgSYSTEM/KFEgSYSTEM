@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KINETIC FOOTSTEP ENERGY GENERATION SYSTEM</title>
+    <link rel="icon" type="image/jpeg" href="./KFEgLOGO.jpg">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js & OrbitControls (r128) with fallback loader -->
@@ -884,6 +885,343 @@
                 flex-direction: column;
             }
         }
+        :root {
+            --ui-cyan: #f5cb68;
+            --ui-blue: #60a5fa;
+            --ui-border: rgba(96, 165, 250, 0.2);
+            --ui-panel-top: rgba(10, 15, 27, 0.97);
+            --ui-panel-bottom: rgba(4, 8, 17, 0.98);
+        }
+
+        body {
+            background:
+                radial-gradient(ellipse at 12% -8%, rgba(202, 138, 4, 0.12), transparent 38rem),
+                radial-gradient(ellipse at 92% 18%, rgba(37, 99, 235, 0.17), transparent 34rem),
+                linear-gradient(145deg, #05070c 0%, #080c14 52%, #070b16 100%);
+        }
+
+        body > header {
+            background: linear-gradient(105deg, rgba(5, 7, 12, 0.98), rgba(8, 14, 26, 0.96));
+            border-color: rgba(96, 165, 250, 0.18);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 -1px rgba(245, 203, 104, 0.08);
+        }
+
+        .hud-panel {
+            background: linear-gradient(145deg, var(--ui-panel-top), var(--ui-panel-bottom));
+            border-color: rgba(245, 203, 104, 0.3);
+            box-shadow:
+                0 18px 44px rgba(0, 0, 0, 0.42),
+                inset 0 1px 0 rgba(226, 242, 255, 0.06),
+                inset 0 -1px 0 rgba(245, 203, 104, 0.08);
+        }
+
+        .hud-panel:hover {
+            border-color: rgba(245, 203, 104, 0.58);
+            box-shadow:
+                0 22px 50px rgba(0, 0, 0, 0.48),
+                0 0 28px rgba(202, 138, 4, 0.1),
+                inset 0 1px 0 rgba(255, 241, 184, 0.08);
+        }
+
+        .hud-panel > .border-b {
+            border-bottom-color: rgba(245, 203, 104, 0.2);
+            background: linear-gradient(100deg, rgba(28, 27, 23, 0.92), rgba(9, 11, 15, 0.9));
+        }
+
+        #mechCanvasWrapper {
+            background:
+                radial-gradient(ellipse at 50% 55%, rgba(202, 138, 4, 0.1), transparent 58%),
+                linear-gradient(145deg, #111214 0%, #08090c 58%, #050609 100%);
+            box-shadow: inset 0 0 0 1px rgba(245, 203, 104, 0.12), inset 0 0 90px rgba(0, 0, 0, 0.48);
+        }
+
+        #circuitCanvasWrapper {
+            background:
+                radial-gradient(ellipse at 50% 48%, rgba(202, 138, 4, 0.09), transparent 60%),
+                linear-gradient(145deg, #111214 0%, #08090c 58%, #050609 100%);
+            box-shadow: inset 0 0 0 1px rgba(245, 203, 104, 0.12), inset 0 0 90px rgba(0, 0, 0, 0.48);
+        }
+
+        #pedalHoverBadge {
+            border-color: rgba(245, 203, 104, 0.42);
+            background-color: rgba(8, 9, 12, 0.9);
+        }
+
+        button:focus-visible,
+        input:focus-visible {
+            outline-color: var(--ui-cyan);
+            box-shadow: 0 0 0 5px rgba(245, 203, 104, 0.18);
+        }
+
+        .cam-preset-btn:hover,
+        .diode-btn:hover,
+        .cap-btn:hover,
+        .bulb-shape-btn:hover,
+        .bulb-color-btn:hover {
+            border-color: rgba(245, 203, 104, 0.7);
+            color: #fff1b8;
+        }
+
+        .diode-btn.active,
+        .bulb-shape-btn.active,
+        .bulb-color-btn.active {
+            border-color: #e6b94f;
+            color: #ffe7a3;
+            background-color: rgba(202, 138, 4, 0.17);
+            box-shadow: 0 0 18px rgba(245, 203, 104, 0.12), inset 0 1px rgba(255, 255, 255, 0.08);
+        }
+
+        .cap-btn.active {
+            border-color: #e6b94f;
+            color: #ffe7a3;
+            background-color: rgba(202, 138, 4, 0.17);
+            box-shadow: 0 0 18px rgba(245, 203, 104, 0.12), inset 0 1px rgba(255, 255, 255, 0.08);
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            background: #f5cb68;
+            box-shadow: 0 0 10px rgba(245, 203, 104, 0.55);
+        }
+
+        input[type=range]::-moz-range-thumb {
+            background: #f5cb68;
+            box-shadow: 0 0 10px rgba(245, 203, 104, 0.55);
+        }
+
+        .site-screen {
+            background:
+                radial-gradient(ellipse at 18% 18%, rgba(202, 138, 4, 0.13), transparent 34rem),
+                radial-gradient(ellipse at 82% 72%, rgba(37, 99, 235, 0.2), transparent 38rem),
+                linear-gradient(135deg, #05070c 0%, #09101c 52%, #060a12 100%);
+        }
+
+        .site-screen::before {
+            background-image:
+                linear-gradient(rgba(96, 165, 250, 0.11) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(96, 165, 250, 0.11) 1px, transparent 1px);
+        }
+
+        .screen-brand-icon {
+            border-color: rgba(245, 203, 104, 0.45);
+            color: #ffe7a3;
+            background: linear-gradient(145deg, rgba(202, 138, 4, 0.2), rgba(30, 64, 175, 0.22));
+            box-shadow: 0 0 24px rgba(245, 203, 104, 0.12), inset 0 1px rgba(255, 255, 255, 0.12);
+            object-fit: cover;
+        }
+
+        .screen-btn:hover {
+            border-color: rgba(245, 203, 104, 0.58);
+            background: rgba(26, 30, 40, 0.94);
+            box-shadow: 0 10px 24px rgba(2, 8, 23, 0.42), 0 0 18px rgba(245, 203, 104, 0.1);
+        }
+
+        .screen-btn-primary {
+            border-color: rgba(245, 203, 104, 0.72);
+            color: #101018;
+            background: linear-gradient(110deg, #ffe7a3, #e6ad36 58%, #4386ed);
+            box-shadow: 0 12px 30px rgba(202, 138, 4, 0.2), inset 0 1px rgba(255, 255, 255, 0.48);
+        }
+
+        .screen-btn-primary:hover {
+            color: #080b12;
+            background: linear-gradient(110deg, #fff1c8, #f3c75e 58%, #75a8fa);
+            box-shadow: 0 16px 34px rgba(202, 138, 4, 0.28), inset 0 1px rgba(255, 255, 255, 0.62);
+        }
+
+        .screen-kicker,
+        .welcome-brand-kicker,
+        .guide-step {
+            color: #f5cb68;
+        }
+
+        .welcome-title span {
+            background-image: linear-gradient(95deg, #ffe7a3 4%, #e6ad36 48%, #75a8fa 96%);
+        }
+
+        .screen-chip {
+            border-color: rgba(96, 165, 250, 0.2);
+            background: rgba(7, 12, 22, 0.72);
+        }
+
+        .screen-chip i {
+            background: #f5cb68;
+            box-shadow: 0 0 10px rgba(245, 203, 104, 0.72);
+        }
+
+        .hero-visual {
+            border-color: rgba(96, 165, 250, 0.28);
+            background:
+                radial-gradient(circle at 50% 48%, rgba(37, 99, 235, 0.16), transparent 35%),
+                radial-gradient(circle at 50% 52%, rgba(202, 138, 4, 0.08), transparent 60%),
+                linear-gradient(145deg, rgba(12, 20, 34, 0.94), rgba(5, 8, 15, 0.96));
+        }
+
+        .hero-visual::before {
+            background-image:
+                linear-gradient(rgba(96, 165, 250, 0.12) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(96, 165, 250, 0.12) 1px, transparent 1px);
+        }
+
+        .hero-orbit {
+            border-color: rgba(96, 165, 250, 0.48);
+            box-shadow: 0 0 40px rgba(37, 99, 235, 0.12), inset 0 0 36px rgba(37, 99, 235, 0.08);
+        }
+
+        .hero-orbit::before {
+            border-color: #fff1b8;
+            background: #f5cb68;
+            box-shadow: 0 0 18px rgba(245, 203, 104, 0.85);
+        }
+
+        .hero-orbit-inner {
+            border-color: rgba(245, 203, 104, 0.48);
+        }
+
+        .hero-orbit-inner::after {
+            background: #60a5fa;
+            box-shadow: 0 0 18px rgba(96, 165, 250, 0.9);
+        }
+
+        .hero-core {
+            border-color: rgba(245, 203, 104, 0.52);
+            color: #fff1b8;
+            background: linear-gradient(150deg, rgba(74, 51, 10, 0.72), rgba(10, 18, 33, 0.97) 64%);
+            box-shadow: 0 0 48px rgba(245, 203, 104, 0.16), inset 0 1px rgba(255, 255, 255, 0.18);
+        }
+
+        .hero-core svg {
+            filter: drop-shadow(0 0 12px rgba(245, 203, 104, 0.48));
+        }
+
+        .hero-core-label,
+        .hero-readout strong {
+            color: #ffe7a3;
+        }
+
+        .hero-sweep {
+            background: linear-gradient(90deg, transparent, rgba(245, 203, 104, 0.62), transparent);
+            box-shadow: 0 0 18px rgba(245, 203, 104, 0.36);
+        }
+
+        .guide-card {
+            border-color: rgba(96, 165, 250, 0.2);
+            background: linear-gradient(150deg, rgba(15, 23, 38, 0.92), rgba(5, 9, 17, 0.96));
+        }
+
+        .guide-card:hover {
+            border-color: rgba(245, 203, 104, 0.42);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36), 0 0 22px rgba(245, 203, 104, 0.08);
+        }
+
+        .guide-card-icon {
+            border-color: rgba(245, 203, 104, 0.28);
+            color: #ffe7a3;
+            background: rgba(202, 138, 4, 0.12);
+        }
+
+        #btnStep {
+            border: 1px solid rgba(245, 203, 104, 0.58);
+            color: #11131a;
+            background-image: linear-gradient(110deg, #f5cb68, #dfa42e 58%, #3978d4) !important;
+            box-shadow: 0 12px 28px rgba(202, 138, 4, 0.2);
+        }
+
+        #btnStep:hover {
+            background-image: linear-gradient(110deg, #ffe7a3, #f0bf50 58%, #65a0f4) !important;
+            box-shadow: 0 14px 32px rgba(202, 138, 4, 0.28);
+        }
+
+        body [class~="text-sky-300"],
+        body [class~="text-sky-400"] {
+            color: #f5cb68 !important;
+        }
+
+        body [class~="border-sky-500"],
+        body [class~="border-sky-500/50"] {
+            border-color: rgba(245, 203, 104, 0.72) !important;
+        }
+
+        body [class~="bg-sky-500/15"],
+        body [class~="bg-sky-500/20"],
+        body [class~="bg-sky-950/60"],
+        body [class~="bg-sky-950/90"] {
+            background-color: rgba(202, 138, 4, 0.16) !important;
+        }
+
+        body [class~="text-emerald-300"].cap-btn,
+        body [class~="border-emerald-500"].cap-btn {
+            color: #ffe7a3 !important;
+            border-color: rgba(245, 203, 104, 0.72) !important;
+        }
+
+        body [class~="bg-emerald-500/15"].cap-btn {
+            background-color: rgba(202, 138, 4, 0.16) !important;
+        }
+
+        .hero-visual {
+            isolation: isolate;
+        }
+
+        .hero-visual::after {
+            position: absolute;
+            z-index: 0;
+            top: -20%;
+            bottom: -20%;
+            left: -60%;
+            width: 52%;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent, rgba(245, 203, 104, 0.07), rgba(96, 165, 250, 0.12), transparent);
+            content: "";
+            transform: skewX(-18deg);
+            animation: hero-light-pass 8s ease-in-out infinite;
+        }
+
+        .hero-orbit,
+        .hero-sweep {
+            z-index: 1;
+        }
+
+        .hero-core {
+            translate: 0 0;
+            animation: energy-float 4.6s ease-in-out infinite;
+        }
+
+        .screen-btn-primary {
+            animation: cta-glow 4.8s ease-in-out infinite;
+        }
+
+        .screen-btn-primary:hover {
+            animation-play-state: paused;
+        }
+
+        .hud-panel:hover {
+            transform: translateY(-2px);
+        }
+
+        @keyframes hero-light-pass {
+            0%, 12% { left: -60%; opacity: 0; }
+            28% { opacity: 1; }
+            58% { opacity: 0.65; }
+            82%, 100% { left: 115%; opacity: 0; }
+        }
+
+        @keyframes energy-float {
+            0%, 100% { translate: 0 0; }
+            50% { translate: 0 -7px; }
+        }
+
+        @keyframes cta-glow {
+            0%, 100% { box-shadow: 0 12px 30px rgba(202, 138, 4, 0.2), inset 0 1px rgba(255, 255, 255, 0.48); }
+            50% { box-shadow: 0 14px 34px rgba(202, 138, 4, 0.32), 0 0 20px rgba(96, 165, 250, 0.12), inset 0 1px rgba(255, 255, 255, 0.56); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .hero-visual::after,
+            .hero-core,
+            .screen-btn-primary {
+                animation: none;
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500 selection:text-white screen-active">
@@ -892,11 +1230,7 @@
         <div class="site-shell">
             <nav class="screen-nav" aria-label="เมนูหลัก">
                 <div class="screen-brand">
-                    <span class="screen-brand-icon" aria-hidden="true">
-                        <svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 2 4 14h7l-1 8 10-13h-7l1-7Z"/>
-                        </svg>
-                    </span>
+                    <img class="screen-brand-icon" src="./KFEgLOGO.jpg" alt="" aria-hidden="true">
                     <span>
                         <span class="screen-brand-title">KINETIC FOOTSTEP ENERGY GENERATION SYSTEM</span>
                         <span class="screen-brand-subtitle">FOOTSTEP GENERATOR / 3D SIMULATOR</span>
@@ -945,8 +1279,8 @@
                             <path d="M42 6 19 39h15l-4 27 24-37H38l4-23Z" fill="url(#energyBolt)" stroke="#cffafe" stroke-width="2" stroke-linejoin="round"/>
                             <defs>
                                 <linearGradient id="energyBolt" x1="20" y1="8" x2="53" y2="62" gradientUnits="userSpaceOnUse">
-                                    <stop stop-color="#a5f3fc"/>
-                                    <stop offset="1" stop-color="#38bdf8"/>
+                                    <stop stop-color="#fff1b8"/>
+                                    <stop offset="1" stop-color="#e6a92e"/>
                                 </linearGradient>
                             </defs>
                         </svg>
@@ -969,12 +1303,7 @@
         <div class="site-shell">
             <nav class="screen-nav" aria-label="เมนูคำอธิบายระบบ">
                 <div class="screen-brand">
-                    <span class="screen-brand-icon" aria-hidden="true">
-                        <svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <circle cx="12" cy="12" r="9"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5M12 17.5h.01"/>
-                        </svg>
-                    </span>
+                    <img class="screen-brand-icon" src="./KFEgLOGO.jpg" alt="" aria-hidden="true">
                     <span>
                         <span class="screen-brand-title">SYSTEM GUIDE</span>
                         <span class="screen-brand-subtitle">HOW THE ENERGY FLOWS</span>
@@ -1071,10 +1400,8 @@
     <header class="border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md sticky top-0 z-30" inert aria-hidden="true">
         <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
-                    <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                    </svg>
+                <div class="w-10 h-10 rounded-xl overflow-hidden border border-amber-300/50 shadow-lg shadow-amber-500/15 shrink-0">
+                    <img class="block w-full h-full object-cover" src="./KFEgLOGO.jpg" alt="" aria-hidden="true">
                 </div>
                 <div>
                     <h1 class="text-sm sm:text-base md:text-lg font-bold tracking-wider text-white uppercase leading-tight">
@@ -1924,13 +2251,13 @@
                 // Workbench floor & grid
                 const floor = new THREE.Mesh(
                     new THREE.PlaneGeometry(40, 40),
-                    new THREE.MeshStandardMaterial({ color: 0x090f1d, roughness: 0.75, metalness: 0.25 })
+                    new THREE.MeshStandardMaterial({ color: 0x090a0d, roughness: 0.75, metalness: 0.25 })
                 );
                 floor.rotation.x = -Math.PI / 2;
                 floor.receiveShadow = true;
                 scene.add(floor);
 
-                const gridHelper = new THREE.GridHelper(24, 24, 0x1e3a5f, 0x0f1c30);
+                const gridHelper = new THREE.GridHelper(24, 24, 0x665225, 0x292a2c);
                 gridHelper.position.y = 0.005;
                 scene.add(gridHelper);
 
@@ -3267,8 +3594,8 @@
             const boardW = Math.max(40, w - padX * 2);
             const boardH = Math.max(40, h - padY * 2);
 
-            circuitCtx.fillStyle = 'rgba(15, 23, 42, 0.65)';
-            circuitCtx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+            circuitCtx.fillStyle = 'rgba(8, 9, 12, 0.82)';
+            circuitCtx.strokeStyle = 'rgba(245, 203, 104, 0.38)';
             circuitCtx.lineWidth = 1.5;
             circuitCtx.beginPath();
             circuitCtx.roundRect(padX, padY, boardW, boardH, 16);
